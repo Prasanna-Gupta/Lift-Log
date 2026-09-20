@@ -259,6 +259,8 @@ fun ProfileScreen(onNestedChange: (Boolean) -> Unit = {}) {
                     }
                 }
                 Spacer(Modifier.height(20.dp))
+                HealthConnectCard()
+                Spacer(Modifier.height(20.dp))
                 Text("PRIVACY", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(start = 4.dp))
                 Spacer(Modifier.height(8.dp))
                 Card(
