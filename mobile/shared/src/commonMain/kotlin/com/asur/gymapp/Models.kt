@@ -173,7 +173,11 @@ data class FeedItem(
     val meal_label: String? = null,
     val diet_calories: Int? = null,
     val diet_protein_g: Double? = null,
-    val avatar_url: String? = null
+    val avatar_url: String? = null,
+    val cardio_activity_type: String? = null,
+    val cardio_title: String? = null,
+    val cardio_calories: Int? = null,
+    val cardio_duration_minutes: Double? = null
 )
 
 @Serializable

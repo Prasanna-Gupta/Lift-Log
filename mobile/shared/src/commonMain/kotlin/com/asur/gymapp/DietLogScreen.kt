@@ -25,6 +25,8 @@ import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 @Composable
 fun DietLogScreen(onNestedChange: (Boolean) -> Unit = {}) {
@@ -35,6 +37,7 @@ fun DietLogScreen(onNestedChange: (Boolean) -> Unit = {}) {
     var showFoodSearch by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var entryPendingDelete by remember { mutableStateOf<DietLogRow?>(null) }
+    var caloriesBurned by remember { mutableStateOf(0) }
 
     LaunchedEffect(showFoodSearch) { onNestedChange(showFoodSearch) }
 
@@ -49,6 +52,21 @@ fun DietLogScreen(onNestedChange: (Boolean) -> Unit = {}) {
                 order("date", io.github.jan.supabase.postgrest.query.Order.DESCENDING)
             }
             .decodeList<DietLogRow>()
+    }
+
+    suspend fun refreshCaloriesBurned() {
+        val userId = supabase.auth.currentUserOrNull()?.id ?: return
+        try {
+            caloriesBurned = supabase.postgrest.rpc(
+                "get_today_calories_burned",
+                buildJsonObject {
+                    put("p_user_id", userId)
+                    put("p_date", logDateForNow())
+                }
+            ).decodeAs<Int>()
+        } catch (e: Exception) {
+            caloriesBurned = 0
+        }
     }
 
     suspend fun loadTargets() {
@@ -82,6 +100,7 @@ fun DietLogScreen(onNestedChange: (Boolean) -> Unit = {}) {
     LaunchedEffect(Unit) {
         refreshEntries()
         loadTargets()
+        refreshCaloriesBurned()
     }
 
     if (showFoodSearch) {
@@ -143,9 +162,22 @@ fun DietLogScreen(onNestedChange: (Boolean) -> Unit = {}) {
             Column(modifier = Modifier.padding(18.dp)) {
                 val t = targets
                 if (t != null) {
-                    Text("Today's progress", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Today's progress", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        if (caloriesBurned > 0) {
+                            Text(
+                                "+$caloriesBurned cal burned",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
                     Spacer(Modifier.height(16.dp))
-                    NutrientRow("Calories", totalCalories.toDouble(), t.targetCalories.toDouble(), "")
+                    NutrientRow("Calories", totalCalories.toDouble(), (t.targetCalories + caloriesBurned).toDouble(), "")
                     Spacer(Modifier.height(14.dp))
                     NutrientRow("Protein", totalProtein, t.targetProteinG.toDouble(), "g")
                     Spacer(Modifier.height(14.dp))

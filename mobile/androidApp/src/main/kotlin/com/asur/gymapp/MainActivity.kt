@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -12,6 +13,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.core.content.ContextCompat
+import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.lifecycleScope
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.handleDeeplinks
@@ -22,12 +24,26 @@ class MainActivity : ComponentActivity() {
     private val requestPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { /* granted or not — registerFcmToken() in App.kt handles the actual token registration regardless */ }
+    private val healthConnectPermissionLauncher = registerForActivityResult(
+        PermissionController.createRequestPermissionResultContract()
+    ) { grantedPermissions ->
+        Log.d("HealthConnect", "Callback fired. Granted: $grantedPermissions, pending deferred present: ${pendingHealthConnectPermissionResult != null}")
+        val allGranted = grantedPermissions.containsAll(HEALTH_PERMISSIONS)
+        pendingHealthConnectPermissionResult?.complete(allGranted)
+        pendingHealthConnectPermissionResult = null
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         appContext = applicationContext
         supabase.handleDeeplinks(intent)
+        scheduleHealthConnectBackgroundSync(applicationContext)
+
+        launchHealthConnectPermissionRequest = {
+            Log.d("HealthConnect", "Launching request for: $HEALTH_PERMISSIONS")
+            healthConnectPermissionLauncher.launch(HEALTH_PERMISSIONS)
+        }
 
         // Force-persist the session on every state change, including silent
         // background refreshes — closes the gap if the SDK's own auto-persist

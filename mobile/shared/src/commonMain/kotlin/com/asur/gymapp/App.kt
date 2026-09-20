@@ -21,6 +21,9 @@ fun App() {
                 profile = fetchUserProfile()
                 loading = false
                 registerFcmToken()
+                if (hasHealthConnectPermissions()) {
+                    syncHealthConnectData()
+                }
             }
 
             when {

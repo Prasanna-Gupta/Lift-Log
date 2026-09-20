@@ -47,6 +47,7 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
+import androidx.compose.material.icons.filled.Favorite
 
 private data class FeedGroup(val userId: String, val userName: String, val avatarUrl: String?, val entries: List<FeedItem>)
 
@@ -853,6 +854,7 @@ private fun FeedGroupCard(
                 when (item.activity_type) {
                     "workout" -> onOpenWorkout(refId)
                     "diet" -> onOpenDiet(refId)
+                    // cardio entries aren't tappable — no detail screen exists for them yet
                 }
             }
             if (index < group.entries.lastIndex) {
@@ -867,8 +869,11 @@ private fun FeedGroupCard(
 @Composable
 private fun FeedEntryRow(item: FeedItem, onClick: () -> Unit) {
     val isWorkout = item.activity_type == "workout"
+    val isCardio = item.activity_type == "cardio"
     Row(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 10.dp),
+        modifier = Modifier.fillMaxWidth()
+            .let { if (isCardio) it else it.clickable(onClick = onClick) }
+            .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
@@ -876,7 +881,12 @@ private fun FeedEntryRow(item: FeedItem, onClick: () -> Unit) {
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                if (isWorkout) Icons.Filled.FitnessCenter else Icons.Filled.Restaurant,
+                when (item.activity_type) {
+                    "workout" -> Icons.Filled.FitnessCenter
+                    "diet" -> Icons.Filled.Restaurant
+                    "cardio" -> Icons.Filled.Favorite
+                    else -> Icons.Filled.FitnessCenter
+                },
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(15.dp)
@@ -899,6 +909,24 @@ private fun FeedEntryRow(item: FeedItem, onClick: () -> Unit) {
                     Text(item.meal_label ?: "Entry", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                     Text(
                         "${item.diet_calories ?: 0} cal · ${item.diet_protein_g?.toInt() ?: 0}g protein",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = AppColors.TextTertiary
+                    )
+                }
+                "cardio" -> {
+                    Text(
+                        item.cardio_title ?: item.cardio_activity_type ?: "Cardio",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        buildString {
+                            item.cardio_duration_minutes?.let { append("${it.toInt()} min") }
+                            item.cardio_calories?.let {
+                                if (isNotEmpty()) append(" · ")
+                                append("$it cal")
+                            }
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = AppColors.TextTertiary
                     )
