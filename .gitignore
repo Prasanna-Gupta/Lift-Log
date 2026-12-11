@@ -1,3 +1,23 @@
-backend/firebase-service-account.json
-backend/firebase-service-account.json
-backend/firebase-service-account.json
+# Secrets
+.env
+.env.*
+!.env.example
+**/firebase-service-account*.json
+*.jks
+*.keystore
+local.properties
+
+# Dependencies / build output
+node_modules/
+**/build/
+.gradle/
+.kotlin/
+.cxx/
+.externalNativeBuild/
+
+# IDE / OS
+.idea/
+*.iml
+.DS_Store
+captures/
+xcuserdata/
