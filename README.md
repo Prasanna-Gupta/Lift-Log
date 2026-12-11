@@ -1,4 +1,4 @@
-# RepUp (formerly "Gym Consistency App")
+# KineZen (formerly "RepUp" and "Gym Consistency App")
 
 A gym consistency + accountability app for a fixed friend group of 3. Built around social proof and gentle nudges — deliberately not gamified, no XP/points/competition.
 
@@ -11,7 +11,7 @@ A gym consistency + accountability app for a fixed friend group of 3. Built arou
 - **Food data:** USDA FoodData Central API (live), local dataset import parked
 
 ## Structure
-gym-app/
+kinezen/
 ├── backend/ Fastify API — auth-gated routes, nudge scheduler, USDA proxy
 ├── supabase/
 │ └── schema.sql Full Postgres schema + RLS policies

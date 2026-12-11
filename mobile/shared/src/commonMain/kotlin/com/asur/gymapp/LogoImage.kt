@@ -11,7 +11,7 @@ import org.jetbrains.compose.resources.painterResource
 fun LogoImage(modifier: Modifier = Modifier) {
     Image(
         painter = painterResource(Res.drawable.logo),
-        contentDescription = "RepUp logo",
+        contentDescription = "KineZen logo",
         modifier = modifier
     )
 }

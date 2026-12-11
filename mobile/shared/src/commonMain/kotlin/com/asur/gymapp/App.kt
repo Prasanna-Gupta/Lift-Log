@@ -9,7 +9,7 @@ import io.github.jan.supabase.auth.status.SessionStatus
 @Composable
 @Preview
 fun App() {
-    GymAppTheme { 
+    KineZenTheme { 
         val sessionStatus by supabase.auth.sessionStatus.collectAsState()
         val status = sessionStatus
 

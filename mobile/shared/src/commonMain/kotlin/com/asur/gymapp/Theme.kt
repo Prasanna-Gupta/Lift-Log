@@ -47,7 +47,7 @@ object AppColors {
     val HeatFull = Color(0xFFFF7A5C)
 }
 
-private val GymAppDarkColors = darkColorScheme(
+private val KineZenDarkColors = darkColorScheme(
     primary = Coral,
     onPrimary = Color(0xFF1A1A1A),
     primaryContainer = CoralDark,
@@ -63,7 +63,7 @@ private val GymAppDarkColors = darkColorScheme(
     onError = Color(0xFF1A1A1A)
 )
 
-private val GymAppShapes = Shapes(
+private val KineZenShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(12.dp),
     medium = RoundedCornerShape(16.dp),
@@ -80,7 +80,7 @@ private fun interFontFamily() = FontFamily(
 )
 
 @Composable
-fun GymAppTheme(content: @Composable () -> Unit) {
+fun KineZenTheme(content: @Composable () -> Unit) {
     val interFamily = interFontFamily()
     val typography = Typography(
         headlineMedium = TextStyle(fontFamily = interFamily, fontWeight = FontWeight.Bold, fontSize = 26.sp, letterSpacing = (-0.5).sp, color = Coral),
@@ -95,9 +95,9 @@ fun GymAppTheme(content: @Composable () -> Unit) {
     )
 
     MaterialTheme(
-        colorScheme = GymAppDarkColors,
+        colorScheme = KineZenDarkColors,
         typography = typography,
-        shapes = GymAppShapes
+        shapes = KineZenShapes
     ) {
         Surface(
             color = MaterialTheme.colorScheme.background,
