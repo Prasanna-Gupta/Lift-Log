@@ -7,7 +7,7 @@
 	objects = {
 
 /* Begin PBXFileReference section */
-		BF341A0AA4C331F75228AACA /* LiftLog.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LiftLog.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		BF341A0AA4C331F75228AACA /* KineZen.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = KineZen.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -59,7 +59,7 @@
 		A04BFFE478C256B0192DEFB8 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				BF341A0AA4C331F75228AACA /* LiftLog.app */,
+				BF341A0AA4C331F75228AACA /* KineZen.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -87,7 +87,7 @@
 			packageProductDependencies = (
 			);
 			productName = iosApp;
-			productReference = BF341A0AA4C331F75228AACA /* LiftLog.app */;
+			productReference = BF341A0AA4C331F75228AACA /* KineZen.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */

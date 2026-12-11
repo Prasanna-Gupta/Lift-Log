@@ -1,4 +1,4 @@
--- Gym Consistency App — schema per PRD Phase 5
+-- KineZen — schema per PRD Phase 5
 -- Run this in the Supabase SQL editor on a fresh project.
 
 create table users (

@@ -34,7 +34,7 @@ fun LoginScreen(onLoggedIn: () -> Unit) {
 
         Spacer(Modifier.height(24.dp))
         Text(
-            "RepUp",
+            "KineZen",
             style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Medium)
         )
         Spacer(Modifier.height(8.dp))

@@ -1,4 +1,4 @@
-rootProject.name = "LiftLog"
+rootProject.name = "KineZen"
 
 pluginManagement {
     repositories {
