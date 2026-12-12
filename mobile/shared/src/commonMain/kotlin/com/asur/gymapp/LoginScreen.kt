@@ -64,12 +64,12 @@ fun LoginScreen(onLoggedIn: () -> Unit) {
             elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = Color(0xFF4A1B0C)
+                contentColor = AppColors.OnAccent
             )
         ) {
             if (launching) {
                 CircularProgressIndicator(
-                    color = Color(0xFF4A1B0C),
+                    color = AppColors.OnAccent,
                     strokeWidth = 2.dp,
                     modifier = Modifier.size(20.dp)
                 )

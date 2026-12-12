@@ -395,7 +395,7 @@ private fun GroupSwitcherRow(
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(56.dp)) {
                 Box(
                     modifier = Modifier.size(48.dp).clip(CircleShape)
-                        .background(if (selected) Color(0xFF3A2A26) else MaterialTheme.colorScheme.surface)
+                        .background(if (selected) AppColors.AccentContainer else MaterialTheme.colorScheme.surface)
                         .then(if (selected) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, CircleShape) else Modifier)
                         .combinedClickable(
                             onClick = { onSelect(group.id) },
@@ -683,7 +683,7 @@ private fun GroupSheet(onDismiss: () -> Unit, onGroupReady: (GroupRow) -> Unit) 
                     Row(
                         modifier = Modifier.fillMaxWidth()
                             .clip(RoundedCornerShape(14.dp))
-                            .background(if (copied) Color(0xFF3A2A26) else MaterialTheme.colorScheme.primary)
+                            .background(if (copied) AppColors.AccentContainer else MaterialTheme.colorScheme.primary)
                             .clickable {
                                 clipboard.setText(AnnotatedString(group.invite_code))
                                 copied = true
@@ -695,7 +695,7 @@ private fun GroupSheet(onDismiss: () -> Unit, onGroupReady: (GroupRow) -> Unit) 
                         Icon(
                             if (copied) Icons.Filled.Check else Icons.Filled.ContentCopy,
                             contentDescription = null,
-                            tint = if (copied) MaterialTheme.colorScheme.primary else Color(0xFF4A1B0C),
+                            tint = if (copied) MaterialTheme.colorScheme.primary else AppColors.OnAccent,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(Modifier.width(8.dp))
@@ -703,7 +703,7 @@ private fun GroupSheet(onDismiss: () -> Unit, onGroupReady: (GroupRow) -> Unit) 
                             if (copied) "Copied" else "Copy code",
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Medium,
-                            color = if (copied) MaterialTheme.colorScheme.primary else Color(0xFF4A1B0C)
+                            color = if (copied) MaterialTheme.colorScheme.primary else AppColors.OnAccent
                         )
                     }
                     Spacer(Modifier.height(16.dp))
@@ -765,7 +765,7 @@ private fun SheetActionRow(icon: ImageVector, label: String, onClick: () -> Unit
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
-            modifier = Modifier.size(34.dp).clip(CircleShape).background(Color(0xFF3A2A26)),
+            modifier = Modifier.size(34.dp).clip(CircleShape).background(AppColors.AccentContainer),
             contentAlignment = Alignment.Center
         ) {
             Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
@@ -811,7 +811,7 @@ private fun SheetPrimaryButton(label: String, enabled: Boolean, onClick: () -> U
             label,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Medium,
-            color = if (enabled) Color(0xFF4A1B0C) else AppColors.TextTertiary
+            color = if (enabled) AppColors.OnAccent else AppColors.TextTertiary
         )
     }
 }
@@ -877,7 +877,7 @@ private fun FeedEntryRow(item: FeedItem, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
-            modifier = Modifier.size(30.dp).clip(CircleShape).background(Color(0xFF3A2A26)),
+            modifier = Modifier.size(30.dp).clip(CircleShape).background(AppColors.AccentContainer),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -1049,7 +1049,7 @@ private fun InviteSheet(group: GroupRow, onDismiss: () -> Unit) {
             Row(
                 modifier = Modifier.fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
-                    .background(if (copied) Color(0xFF3A2A26) else MaterialTheme.colorScheme.primary)
+                    .background(if (copied) AppColors.AccentContainer else MaterialTheme.colorScheme.primary)
                     .clickable {
                         clipboard.setText(AnnotatedString(group.invite_code))
                         copied = true
@@ -1061,7 +1061,7 @@ private fun InviteSheet(group: GroupRow, onDismiss: () -> Unit) {
                 Icon(
                     if (copied) Icons.Filled.Check else Icons.Filled.ContentCopy,
                     contentDescription = null,
-                    tint = if (copied) MaterialTheme.colorScheme.primary else Color(0xFF4A1B0C),
+                    tint = if (copied) MaterialTheme.colorScheme.primary else AppColors.OnAccent,
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(Modifier.width(8.dp))
@@ -1069,7 +1069,7 @@ private fun InviteSheet(group: GroupRow, onDismiss: () -> Unit) {
                     if (copied) "Copied" else "Copy code",
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium,
-                    color = if (copied) MaterialTheme.colorScheme.primary else Color(0xFF4A1B0C)
+                    color = if (copied) MaterialTheme.colorScheme.primary else AppColors.OnAccent
                 )
             }
 

@@ -538,7 +538,7 @@ fun EditProfileScreen(
             elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = Color(0xFF4A1B0C)
+                contentColor = AppColors.OnAccent
             )
         ) {
             Text(if (saving) "Saving" else "Save changes", style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp), fontWeight = FontWeight.Medium)
@@ -633,7 +633,7 @@ private fun ActionRow(
                     if (badgeCount > 9) "9+" else "$badgeCount",
                     style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp, fontSize = 11.sp),
                     fontWeight = FontWeight.Medium,
-                    color = Color(0xFF4A1B0C)
+                    color = AppColors.OnAccent
                 )
             }
             Spacer(Modifier.width(8.dp))
@@ -666,7 +666,7 @@ private fun InlineNumberField(value: String, onValueChange: (String) -> Unit, wi
             .onFocusChanged { focused = it.isFocused }
             .drawBehind {
                 drawLine(
-                    color = if (focused) Color(0xFFFF7A5C) else Color(0xFF232323),
+                    color = if (focused) AppColors.Accent else Color(0xFF232323),
                     start = Offset(0f, size.height),
                     end = Offset(size.width, size.height),
                     strokeWidth = 1.dp.toPx()
@@ -696,7 +696,7 @@ private fun UnitToggle(options: List<String>, selectedIndex: Int, onSelect: (Int
                     label,
                     style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp),
                     fontWeight = FontWeight.Medium,
-                    color = if (active) Color(0xFF4A1B0C) else MaterialTheme.colorScheme.onSurfaceVariant
+                    color = if (active) AppColors.OnAccent else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
@@ -833,7 +833,7 @@ private fun LogWeightSheet(currentWeightKg: Double?, onDismiss: () -> Unit, onSa
                     if (saving) "Saving" else "Save",
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium,
-                    color = if (valid && !saving) Color(0xFF4A1B0C) else AppColors.TextTertiary
+                    color = if (valid && !saving) AppColors.OnAccent else AppColors.TextTertiary
                 )
             }
         }
