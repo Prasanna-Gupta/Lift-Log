@@ -81,7 +81,7 @@ async function checkAndSendNudges() {
     if (alreadyNudged && alreadyNudged.length > 0) continue;
 
     const message = "Haven't seen you log a workout today — everything okay?";
-    await notifyUser(user.id, 'missed_workout', 'RepUp', message);
+    await notifyUser(user.id, 'missed_workout', 'KineZen', message);
     await supabase.from('nudges').insert({ to_user_id: user.id, message, type: 'missed_workout' });
     console.log(`[nudge check] Recorded nudge for ${user.name}`);
   }
@@ -113,7 +113,7 @@ async function checkMissedDietLog() {
     if (alreadyNudged && alreadyNudged.length > 0) continue;
 
     const message = "Haven't logged any meals today";
-    await notifyUser(user.id, 'missed_diet_log', 'RepUp', message);
+    await notifyUser(user.id, 'missed_diet_log', 'KineZen', message);
     await supabase.from('nudges').insert({ to_user_id: user.id, message, type: 'missed_diet' });
     console.log(`[diet nudge] Recorded nudge for ${user.name}`);
   }
@@ -149,14 +149,14 @@ async function checkStreakEvents() {
 
     if (message) {
       console.log(`[streak check] Notifying ${user.name}: ${message}`);
-      await notifyUser(user.id, type, 'RepUp', message, 'streak', user.id);
+      await notifyUser(user.id, type, 'KineZen', message, 'streak', user.id);
 
       // Only milestones get broadcast to friends — restarts stay private.
       if (type === 'streak_milestone' && user.feed_visible !== false) {
         const sharedIds = await getSharedGroupUserIds(user.id);
         for (const friendId of sharedIds) {
           await notifyUser(
-            friendId, 'friend_streak_milestone', 'RepUp',
+            friendId, 'friend_streak_milestone', 'KineZen',
             `${user.name} just hit a ${s.current_streak}-day streak 🎉`, 'streak', user.id
           );
         }
@@ -203,14 +203,14 @@ async function checkNewPRs() {
       const { data: userRows } = await supabase.from('users').select('name, feed_visible').eq('id', userId).limit(1);
       const actor = userRows?.[0];
 
-      await notifyUser(userId, 'new_pr', 'RepUp', `New PR on ${exerciseName}: ${set.weight}kg 🔥`, 'workout_sets', set.id);
+      await notifyUser(userId, 'new_pr', 'KineZen', `New PR on ${exerciseName}: ${set.weight}kg 🔥`, 'workout_sets', set.id);
       console.log(`[pr check] New PR for ${actor?.name ?? userId}: ${exerciseName} ${set.weight}kg`);
 
       if (actor?.feed_visible !== false) {
         const sharedIds = await getSharedGroupUserIds(userId);
         for (const friendId of sharedIds) {
           await notifyUser(
-            friendId, 'friend_pr', 'RepUp',
+            friendId, 'friend_pr', 'KineZen',
             `${actor?.name ?? 'Someone'} just hit a new PR: ${exerciseName} ${set.weight}kg`, 'workout_sets', set.id
           );
         }
@@ -271,7 +271,7 @@ async function checkFriendActivity() {
     const message = `${actor.name} ${detail}`;
     for (const friend of recipients || []) {
       console.log(`[friend activity] Notifying ${friend.name}: ${message}`);
-      await notifyUser(friend.id, 'friend_activity', 'RepUp', message, item.activity_type, item.reference_id);
+      await notifyUser(friend.id, 'friend_activity', 'KineZen', message, item.activity_type, item.reference_id);
     }
 
     await supabase.from('activity_feed').update({ friends_notified: true }).eq('id', item.id);
@@ -307,8 +307,8 @@ async function checkGroupJoins() {
     const { data: joinerRows } = await supabase.from('users').select('name').eq('id', membership.user_id).limit(1);
     const joinerName = joinerRows?.[0]?.name ?? 'Someone';
 
-    await notifyUser(membership.user_id, 'added_to_group', 'RepUp', `You joined ${group.name}`, 'group', group.id);
-    await notifyUser(group.created_by, 'group_member_joined', 'RepUp', `${joinerName} joined ${group.name}`, 'group', group.id);
+    await notifyUser(membership.user_id, 'added_to_group', 'KineZen', `You joined ${group.name}`, 'group', group.id);
+    await notifyUser(group.created_by, 'group_member_joined', 'KineZen', `${joinerName} joined ${group.name}`, 'group', group.id);
     console.log(`[group joins] ${joinerName} joined ${group.name}`);
 
     await supabase.from('group_members').update({ join_notified: true })
@@ -352,12 +352,12 @@ async function checkLeaderboardChanges() {
 
       if (currentRank < previousRank) {
         if (currentRank === 1) {
-          await notifyUser(entry.user_id, 'leaderboard_number_one', 'RepUp', `You're #1 on ${group.name} this week 🏆`, 'group', group.id);
+          await notifyUser(entry.user_id, 'leaderboard_number_one', 'KineZen', `You're #1 on ${group.name} this week 🏆`, 'group', group.id);
         } else {
-          await notifyUser(entry.user_id, 'leaderboard_rank_up', 'RepUp', `You moved up to #${currentRank} on ${group.name}`, 'group', group.id);
+          await notifyUser(entry.user_id, 'leaderboard_rank_up', 'KineZen', `You moved up to #${currentRank} on ${group.name}`, 'group', group.id);
         }
       } else if (currentRank > previousRank) {
-        await notifyUser(entry.user_id, 'leaderboard_overtaken', 'RepUp', `You dropped to #${currentRank} on ${group.name}`, 'group', group.id);
+        await notifyUser(entry.user_id, 'leaderboard_overtaken', 'KineZen', `You dropped to #${currentRank} on ${group.name}`, 'group', group.id);
       }
 
       if (currentRank !== previousRank) {
@@ -395,7 +395,7 @@ async function checkWeeklySummary() {
 
     const message = `You logged ${count} workout${count === 1 ? '' : 's'} this week. ${count > 0 ? 'Nice work 💪' : "Let's get moving next week."}`;
     console.log(`[weekly summary] Notifying ${user.name}: ${message}`);
-    await notifyUser(user.id, 'weekly_summary', 'RepUp', message);
+    await notifyUser(user.id, 'weekly_summary', 'KineZen', message);
 
     await supabase.from('users').update({ last_weekly_summary_date: todayStr }).eq('id', user.id);
   }

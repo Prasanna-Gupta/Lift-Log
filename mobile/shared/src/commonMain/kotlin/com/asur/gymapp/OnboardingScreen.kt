@@ -215,7 +215,7 @@ fun OnboardingScreen(onComplete: () -> Unit) {
                         modifier = Modifier.weight(1f).height(52.dp),
                         shape = MaterialTheme.shapes.medium,
                         elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = Color(0xFF4A1B0C))
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = AppColors.OnAccent)
                     ) { Text(if (saving) "Saving" else "Finish", fontWeight = FontWeight.Medium) }
                 }
             }
@@ -242,7 +242,7 @@ private fun PrimaryButton(label: String, onClick: () -> Unit, enabled: Boolean =
         modifier = Modifier.fillMaxWidth().height(52.dp),
         shape = MaterialTheme.shapes.medium,
         elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = Color(0xFF4A1B0C))
+        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = AppColors.OnAccent)
     ) { Text(label, fontWeight = FontWeight.Medium) }
 }
 
@@ -261,7 +261,7 @@ private fun NavRow(onBack: () -> Unit, onNext: () -> Unit, nextEnabled: Boolean 
             modifier = Modifier.weight(1f).height(52.dp),
             shape = MaterialTheme.shapes.medium,
             elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = Color(0xFF4A1B0C))
+            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = AppColors.OnAccent)
         ) { Text("Next", fontWeight = FontWeight.Medium) }
     }
 }
@@ -280,7 +280,7 @@ private fun GenderCard(symbol: String, label: String, selected: Boolean, onClick
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
-            .background(if (selected) Color(0xFF3A2A26) else MaterialTheme.colorScheme.surface)
+            .background(if (selected) AppColors.AccentContainer else MaterialTheme.colorScheme.surface)
             .clickable(onClick = onClick)
             .padding(vertical = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -296,7 +296,7 @@ private fun SelectableCard(label: String, selected: Boolean, onClick: () -> Unit
     Box(
         modifier = Modifier.fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(if (selected) Color(0xFF3A2A26) else MaterialTheme.colorScheme.surface)
+            .background(if (selected) AppColors.AccentContainer else MaterialTheme.colorScheme.surface)
             .clickable(onClick = onClick)
             .padding(vertical = 15.dp, horizontal = 16.dp)
     ) {

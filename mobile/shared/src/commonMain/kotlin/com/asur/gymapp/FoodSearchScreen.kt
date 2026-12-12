@@ -267,7 +267,7 @@ private fun ColumnScope.PortionListPicker(
             Row(
                 modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(if (selected) Color(0xFF3A2A26) else MaterialTheme.colorScheme.surface)
+                    .background(if (selected) AppColors.AccentContainer else MaterialTheme.colorScheme.surface)
                     .clickable { selectedPortion = portion }
                     .padding(horizontal = 16.dp, vertical = 13.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -335,7 +335,7 @@ private fun ColumnScope.PortionListPicker(
             "Add to log",
             style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp),
             fontWeight = FontWeight.Medium,
-            color = if (valid) Color(0xFF4A1B0C) else AppColors.TextTertiary
+            color = if (valid) AppColors.OnAccent else AppColors.TextTertiary
         )
     }
     Spacer(Modifier.height(24.dp))
@@ -410,7 +410,7 @@ private fun ColumnScope.GramsEntryPicker(
             "Add to log",
             style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp),
             fontWeight = FontWeight.Medium,
-            color = if (valid) Color(0xFF4A1B0C) else AppColors.TextTertiary
+            color = if (valid) AppColors.OnAccent else AppColors.TextTertiary
         )
     }
     Spacer(Modifier.height(24.dp))

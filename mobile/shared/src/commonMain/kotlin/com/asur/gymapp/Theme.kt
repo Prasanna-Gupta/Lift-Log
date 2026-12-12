@@ -27,32 +27,38 @@ import liftlog.shared.generated.resources.inter_medium
 import liftlog.shared.generated.resources.inter_semibold
 import liftlog.shared.generated.resources.inter_bold
 
-private val Coral = Color(0xFFFF7A5C)
-private val CoralDark = Color(0xFFE85F3F)
-private val DarkBackground = Color(0xFF121212)
-private val DarkSurface = Color(0xFF1A1A1A)
-private val DarkSurfaceVariant = Color(0xFF2A2A2A)
-private val OnDark = Color(0xFFF2F2F2)
-private val OnDarkVariant = Color(0xFF8A8A8A)
+private val Mint = Color(0xFF6FD3BE)
+private val MintDark = Color(0xFF2B8272)
+private val DarkBackground = Color(0xFF0B0D0E)
+private val DarkSurface = Color(0xFF121517)
+private val DarkSurfaceVariant = Color(0xFF1B2023)
+private val OnDark = Color(0xFFEDF1F2)
+private val OnDarkVariant = Color(0xFF8B9699)
 private val ErrorRed = Color(0xFFE85D5D)
 
 object AppColors {
-    val NavBar = Color(0xFF1E1E1E)
-    val TextTertiary = Color(0xFF6B6B6B)
-    val Divider = Color(0xFF232323)
+    // Brand accent + semantic tokens (use these instead of hardcoding colours in screens)
+    val Accent = Mint
+    val OnAccent = Color(0xFF06302A)            // text/icons on top of Accent
+    val AccentContainer = Color(0xFF16322D)     // selected chips, icon circles
+    val AccentContainerDim = Color(0xFF122622)  // subtler tinted surface
+
+    val NavBar = Color(0xFF15191B)
+    val TextTertiary = Color(0xFF667376)
+    val Divider = Color(0xFF1A1F21)
     val Destructive = Color(0xFFC4564C)
-    val HeatEmpty = Color(0xFF232323)
-    val HeatLow = Color(0xFF5C3227)
-    val HeatMid = Color(0xFFA34A33)
-    val HeatFull = Color(0xFFFF7A5C)
+    val HeatEmpty = Color(0xFF1B2023)
+    val HeatLow = Color(0xFF1F4A43)
+    val HeatMid = Color(0xFF2F8274)
+    val HeatFull = Mint
 }
 
 private val KineZenDarkColors = darkColorScheme(
-    primary = Coral,
-    onPrimary = Color(0xFF1A1A1A),
-    primaryContainer = CoralDark,
+    primary = Mint,
+    onPrimary = Color(0xFF06302A),
+    primaryContainer = MintDark,
     onPrimaryContainer = Color(0xFFFFFFFF),
-    secondary = Coral,
+    secondary = Mint,
     background = DarkBackground,
     onBackground = OnDark,
     surface = DarkSurface,
@@ -83,7 +89,7 @@ private fun interFontFamily() = FontFamily(
 fun KineZenTheme(content: @Composable () -> Unit) {
     val interFamily = interFontFamily()
     val typography = Typography(
-        headlineMedium = TextStyle(fontFamily = interFamily, fontWeight = FontWeight.Bold, fontSize = 26.sp, letterSpacing = (-0.5).sp, color = Coral),
+        headlineMedium = TextStyle(fontFamily = interFamily, fontWeight = FontWeight.Bold, fontSize = 26.sp, letterSpacing = (-0.5).sp, color = Mint),
         titleLarge = TextStyle(fontFamily = interFamily, fontWeight = FontWeight.SemiBold, fontSize = 20.sp),
         titleMedium = TextStyle(fontFamily = interFamily, fontWeight = FontWeight.SemiBold, fontSize = 16.sp),
         bodyLarge = TextStyle(fontFamily = interFamily, fontWeight = FontWeight.Normal, fontSize = 16.sp),

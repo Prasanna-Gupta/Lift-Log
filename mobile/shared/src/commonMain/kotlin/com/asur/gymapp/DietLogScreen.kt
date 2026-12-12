@@ -214,7 +214,7 @@ fun DietLogScreen(onNestedChange: (Boolean) -> Unit = {}) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
-                modifier = Modifier.size(34.dp).clip(CircleShape).background(Color(0xFF3A2A26)),
+                modifier = Modifier.size(34.dp).clip(CircleShape).background(AppColors.AccentContainer),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(Icons.Filled.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))

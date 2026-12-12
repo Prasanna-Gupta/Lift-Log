@@ -47,7 +47,7 @@ fun HealthConnectCard() {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
-                modifier = Modifier.size(34.dp).clip(CircleShape).background(Color(0xFF3A2A26)),
+                modifier = Modifier.size(34.dp).clip(CircleShape).background(AppColors.AccentContainer),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -114,7 +114,7 @@ fun HealthConnectCard() {
                             }
                             .padding(horizontal = 14.dp, vertical = 7.dp)
                     ) {
-                        Text("Connect", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = Color(0xFF4A1B0C))
+                        Text("Connect", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = AppColors.OnAccent)
                     }
                 }
                 HealthConnectState.CONNECTED -> {
@@ -164,7 +164,7 @@ fun HealthConnectCard() {
                             }
                             .padding(horizontal = 14.dp, vertical = 7.dp)
                     ) {
-                        Text("Connect", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = Color(0xFF4A1B0C))
+                        Text("Connect", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = AppColors.OnAccent)
                     }
                 }
             }

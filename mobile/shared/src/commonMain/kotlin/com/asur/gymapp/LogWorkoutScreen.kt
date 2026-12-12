@@ -314,7 +314,7 @@ fun LogWorkoutScreen(onNestedChange: (Boolean) -> Unit = {}) {
                         ) {
                             Box(
                                 modifier = Modifier.size(34.dp).clip(CircleShape)
-                                    .background(Color(0xFF3A2A26)),
+                                    .background(AppColors.AccentContainer),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(Icons.Filled.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
@@ -429,7 +429,7 @@ private fun DayCard(
                         muscleGroups.take(3).forEach { group ->
                             Box(
                                 modifier = Modifier.clip(RoundedCornerShape(5.dp))
-                                    .background(Color(0xFF3A2A26))
+                                    .background(AppColors.AccentContainer)
                                     .padding(horizontal = 7.dp, vertical = 2.dp)
                             ) {
                                 Text(group, style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp), color = MaterialTheme.colorScheme.primary)
@@ -438,7 +438,7 @@ private fun DayCard(
                         if (muscleGroups.size > 3) {
                             Box(
                                 modifier = Modifier.clip(RoundedCornerShape(5.dp))
-                                    .background(Color(0xFF2A2320))
+                                    .background(AppColors.AccentContainerDim)
                                     .padding(horizontal = 7.dp, vertical = 2.dp)
                             ) {
                                 Text(
@@ -630,7 +630,7 @@ private fun ExerciseTableCard(block: ExerciseBlock, onChanged: (ExerciseBlock) -
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 12.dp)) {
             Box(
-                modifier = Modifier.size(34.dp).clip(CircleShape).background(Color(0xFF3A2A26)),
+                modifier = Modifier.size(34.dp).clip(CircleShape).background(AppColors.AccentContainer),
                 contentAlignment = Alignment.Center
             ) {
                 MuscleGroupIcon(muscleGroup = block.exercise.muscle_group, modifier = Modifier.size(22.dp))
@@ -888,7 +888,7 @@ private fun ExercisePickerScreen(
                         if (alreadyAdded) {
                             Box(
                                 modifier = Modifier.clip(RoundedCornerShape(6.dp))
-                                    .background(Color(0xFF3A2A26))
+                                    .background(AppColors.AccentContainer)
                                     .padding(horizontal = 9.dp, vertical = 3.dp)
                             ) {
                                 Text("Added", style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp), fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.primary)
@@ -926,7 +926,7 @@ private fun FilterPill(label: String, active: Boolean, modifier: Modifier = Modi
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(10.dp))
-            .background(if (active) Color(0xFF3A2A26) else MaterialTheme.colorScheme.surface)
+            .background(if (active) AppColors.AccentContainer else MaterialTheme.colorScheme.surface)
             .clickable(onClick = onClick)
             .padding(vertical = 9.dp),
         contentAlignment = Alignment.Center
