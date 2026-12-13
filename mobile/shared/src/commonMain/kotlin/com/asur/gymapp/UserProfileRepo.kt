@@ -135,19 +135,6 @@ suspend fun fetchTemplateExercises(templateId: String): List<Exercise> {
     return rows.mapNotNull { it.exercises }
 }
 
-suspend fun saveAsTemplate(name: String, exerciseIds: List<String>) {
-    val userId = supabase.auth.currentUserOrNull()?.id ?: error("Not logged in")
-    val template = supabase.postgrest.from("workout_templates")
-        .insert(WorkoutTemplateInsert(user_id = userId, name = name)) { select() }
-        .decodeSingle<WorkoutTemplateRow>()
-    val exerciseRows = exerciseIds.mapIndexed { index, exId ->
-        TemplateExerciseInsert(template_id = template.id, exercise_id = exId, position = index)
-    }
-    if (exerciseRows.isNotEmpty()) {
-        supabase.postgrest.from("workout_template_exercises").insert(exerciseRows)
-    }
-}
-
 suspend fun fetchProgressPhotos(): List<ProgressPhotoRow> {
     val userId = supabase.auth.currentUserOrNull()?.id ?: return emptyList()
     return supabase.postgrest.from("progress_photos")
