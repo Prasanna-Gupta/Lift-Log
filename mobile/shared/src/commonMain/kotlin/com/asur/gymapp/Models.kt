@@ -190,13 +190,7 @@ data class StreakRow(
 )
 
 @Serializable
-data class WorkoutTemplateInsert(val user_id: String, val name: String)
-
-@Serializable
 data class WorkoutTemplateRow(val id: String, val user_id: String, val name: String)
-
-@Serializable
-data class TemplateExerciseInsert(val template_id: String, val exercise_id: String, val position: Int)
 
 @Serializable
 data class TemplateExerciseWithDetails(val position: Int, val exercises: Exercise? = null)

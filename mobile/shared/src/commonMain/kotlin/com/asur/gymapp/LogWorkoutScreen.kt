@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.coroutines.launch
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.datetime.DayOfWeek
@@ -180,8 +181,8 @@ fun LogWorkoutScreen(onNestedChange: (Boolean) -> Unit = {}) {
                         saving = true
                         statusMessage = null
                         try {
-                            saveWorkout(draft.title, draft.blocks)
-                            statusMessage = "Saved!"
+                            val result = saveWorkout(draft.title, draft.blocks)
+                            statusMessage = if (result.templateUpdated) "Saved!" else "Saved! (couldn't update the template)"
                         } catch (e: Exception) {
                             statusMessage = "Error: ${e.message}"
                         } finally {
@@ -996,7 +997,10 @@ private fun FilterOptionChip(label: String, active: Boolean, onClick: () -> Unit
 
 data class SaveResult(val newStreak: Int, val wasComeback: Boolean)
 
-suspend fun saveWorkout(title: String, blocks: List<ExerciseBlock>) {
+/** The workout is saved first and atomically; refreshing the reusable template is a second, best-effort step. */
+data class SaveWorkoutResult(val templateUpdated: Boolean)
+
+suspend fun saveWorkout(title: String, blocks: List<ExerciseBlock>): SaveWorkoutResult {
     val logDate = logDateForNow()
 
     val setsJson = buildJsonArray {
@@ -1025,19 +1029,22 @@ suspend fun saveWorkout(title: String, blocks: List<ExerciseBlock>) {
         }
     ).decodeAs<WorkoutRow>()
 
-    if (blocks.isNotEmpty()) {
-        val template = supabase.postgrest.from("workout_templates")
-            .upsert(WorkoutTemplateInsert(user_id = supabase.auth.currentUserOrNull()!!.id, name = title)) {
-                onConflict = "user_id, name"
-                select()
+    if (blocks.isEmpty()) return SaveWorkoutResult(templateUpdated = true)
+
+    // One atomic RPC (supabase/migrations/0002): the template can never be left half-written.
+    val templateUpdated = try {
+        supabase.postgrest.rpc(
+            "save_workout_template",
+            buildJsonObject {
+                put("p_name", title)
+                put("p_exercise_ids", buildJsonArray { blocks.forEach { add(JsonPrimitive(it.exercise.id)) } })
             }
-            .decodeSingle<WorkoutTemplateRow>()
-        supabase.postgrest.from("workout_template_exercises").delete {
-            filter { eq("template_id", template.id) }
-        }
-        val exerciseRows = blocks.mapIndexed { index, block ->
-            TemplateExerciseInsert(template_id = template.id, exercise_id = block.exercise.id, position = index)
-        }
-        supabase.postgrest.from("workout_template_exercises").insert(exerciseRows)
+        )
+        true
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        false
     }
+    return SaveWorkoutResult(templateUpdated)
 }
