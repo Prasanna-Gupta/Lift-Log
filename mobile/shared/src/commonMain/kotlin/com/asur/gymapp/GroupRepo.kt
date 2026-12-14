@@ -75,7 +75,8 @@ suspend fun fetchGroupStatus(groupId: String): List<Pair<UserProfileRow, Boolean
     if (users.isEmpty()) return emptyList()
 
     val visibleIds = users.map { it.id }
-    val todaysWorkouts = supabase.postgrest.from("workouts")
+    // logged_workouts hides empty day-cards (migration 0003): "active today" means at least one set was logged.
+    val activeIds = supabase.postgrest.from("logged_workouts")
         .select {
             filter {
                 isIn("user_id", visibleIds)
@@ -83,9 +84,8 @@ suspend fun fetchGroupStatus(groupId: String): List<Pair<UserProfileRow, Boolean
             }
         }
         .decodeList<WorkoutRow>()
-
-    val withSets = workoutIdsWithSets(todaysWorkouts.map { it.id })
-    val activeIds = todaysWorkouts.filter { it.id in withSets }.map { it.user_id }.toSet()
+        .map { it.user_id }
+        .toSet()
 
     return users.map { it to (it.id in activeIds) }
 }

@@ -90,33 +90,6 @@ fun HealthConnectCard() {
                         Text("Install", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
                     }
                 }
-                HealthConnectState.NOT_CONNECTED -> {
-                    Box(
-                        modifier = Modifier.clip(RoundedCornerShape(10.dp))
-                            .background(MaterialTheme.colorScheme.primary)
-                            .clickable {
-                                scope.launch {
-                                    val granted = requestHealthConnectPermissions()
-                                    if (granted) {
-                                        state = HealthConnectState.CONNECTED
-                                        syncing = true
-                                        syncMessage = "Syncing..."
-                                        try {
-                                            syncHealthConnectData()
-                                            syncMessage = "Synced just now"
-                                        } catch (e: Exception) {
-                                            syncMessage = "Sync failed"
-                                        } finally {
-                                            syncing = false
-                                        }
-                                    }
-                                }
-                            }
-                            .padding(horizontal = 14.dp, vertical = 7.dp)
-                    ) {
-                        Text("Connect", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = AppColors.OnAccent)
-                    }
-                }
                 HealthConnectState.CONNECTED -> {
                     Icon(
                         Icons.Filled.Check,

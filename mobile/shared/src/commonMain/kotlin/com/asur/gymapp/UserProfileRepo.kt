@@ -15,27 +15,6 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlin.time.Duration.Companion.hours
 
-@Serializable
-private data class WorkoutIdOnly(val workout_id: String)
-
-/**
- * Of the given workout ids, which ones actually have at least one logged set.
- * Empty day-cards exist as `workouts` rows with no `workout_sets` — they must not
- * count toward streaks, heatmaps, workout counts, or "trained today" status.
- * Chunked so the request URL can't overflow as history grows.
- */
-suspend fun workoutIdsWithSets(workoutIds: List<String>): Set<String> {
-    if (workoutIds.isEmpty()) return emptySet()
-    return workoutIds.chunked(40).flatMap { batch ->
-        supabase.postgrest.from("workout_sets")
-            .select(Columns.raw("workout_id")) {
-                filter { isIn("workout_id", batch) }
-            }
-            .decodeList<WorkoutIdOnly>()
-            .map { it.workout_id }
-    }.toSet()
-}
-
 suspend fun fetchUserProfile(): UserProfileRow? {
     val userId = supabase.auth.currentUserOrNull()?.id ?: return null
     return supabase.postgrest.from("users")
@@ -89,10 +68,11 @@ suspend fun fetchStreak(): StreakRow? {
 suspend fun fetchWorkoutCount(): Int {
     val userId = supabase.auth.currentUserOrNull()?.id ?: return 0
     return try {
-        val workouts = supabase.postgrest.from("workouts")
+        // logged_workouts = workouts with at least one set; empty day-cards don't count (migration 0003).
+        supabase.postgrest.from("logged_workouts")
             .select { filter { eq("user_id", userId) } }
             .decodeList<WorkoutRow>()
-        workoutIdsWithSets(workouts.map { it.id }).size
+            .size
     } catch (e: Exception) {
         0
     }
@@ -175,7 +155,7 @@ suspend fun fetchWorkoutDatesLastNDays(days: Int): Set<String> {
     val today = LocalDate.parse(logDateForNow())
     val cutoff = today.minus(DatePeriod(days = days - 1)).toString()
 
-    val workouts = supabase.postgrest.from("workouts")
+    return supabase.postgrest.from("logged_workouts")
         .select {
             filter {
                 eq("user_id", userId)
@@ -183,9 +163,8 @@ suspend fun fetchWorkoutDatesLastNDays(days: Int): Set<String> {
             }
         }
         .decodeList<WorkoutRow>()
-
-    val withSets = workoutIdsWithSets(workouts.map { it.id })
-    return workouts.filter { it.id in withSets }.map { it.date }.toSet()
+        .map { it.date }
+        .toSet()
 }
 
 suspend fun fetchGroupStatus(): List<Pair<UserProfileRow, Boolean>> {
@@ -194,12 +173,11 @@ suspend fun fetchGroupStatus(): List<Pair<UserProfileRow, Boolean>> {
         .select { filter { eq("feed_visible", true) } }
         .decodeList<UserProfileRow>()
 
-    val todaysWorkouts = supabase.postgrest.from("workouts")
+    val activeIds = supabase.postgrest.from("logged_workouts")
         .select { filter { eq("date", today) } }
         .decodeList<WorkoutRow>()
-
-    val withSets = workoutIdsWithSets(todaysWorkouts.map { it.id })
-    val activeIds = todaysWorkouts.filter { it.id in withSets }.map { it.user_id }.toSet()
+        .map { it.user_id }
+        .toSet()
 
     return users.map { it to (it.id in activeIds) }
 }

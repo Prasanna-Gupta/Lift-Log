@@ -65,7 +65,7 @@ suspend fun fetchProgressSummary(): ProgressSummary {
     val userId = supabase.auth.currentUserOrNull()?.id ?: return emptySummary
     val weightHistory = fetchWeightHistory()
 
-    val workouts = supabase.postgrest.from("workouts")
+    val workouts = supabase.postgrest.from("logged_workouts")
         .select { filter { eq("user_id", userId) } }
         .decodeList<WorkoutRow>()
     if (workouts.isEmpty()) return emptySummary.copy(weightHistory = weightHistory)
