@@ -1,15 +1,35 @@
-name: Backend CI
+name: CI
 
 on:
   push:
-    paths:
-      - 'backend/**'
+    branches: [main]
   pull_request:
-    paths:
-      - 'backend/**'
 
 jobs:
-  build:
+  database:
+    name: Migrations and SQL tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply migrations to an empty database and run the SQL tests
+        run: bash scripts/test_db.sh
+
+  backend:
+    name: Backend
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -19,5 +39,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install
-      - run: node -e "console.log('backend installs and loads cleanly')"
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - name: Syntax-check every source file
+        run: find src -name '*.js' -print0 | xargs -0 -n1 node --check
+      - name: Dependency audit (informational until the open advisories are fixed)
+        run: npm audit --omit=dev --audit-level=high
+        continue-on-error: true
