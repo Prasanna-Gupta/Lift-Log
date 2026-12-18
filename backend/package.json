@@ -13,5 +13,8 @@
     "fastify": "^4.28.1",
     "firebase-admin": "^14.2.0",
     "node-cron": "^4.6.0"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }
