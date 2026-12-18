@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.number
 import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
@@ -195,7 +196,7 @@ fun ProgressScreen(onBack: () -> Unit) {
                             )
                             Range.ALL -> VolumeBarChart(
                                 bars = s.monthlyVolumeAllTime,
-                                labelFor = { monthInitial(it.monthNumber) },
+                                labelFor = { monthInitial(it.month.number) },
                                 highlightIndex = s.monthlyVolumeAllTime.lastIndex
                             )
                         }
