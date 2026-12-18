@@ -7,12 +7,25 @@ function nowTimeString() {
   return now.toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour12: false });
 }
 
+// Formats a Date's *wall-clock* fields as YYYY-MM-DD. Used instead of
+// toISOString() on IST dates, which would shift them back by the server's
+// UTC offset and silently give the wrong day.
+function formatDateFields(d) {
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${d.getFullYear()}-${month}-${day}`;
+}
+
 function todayDateString() {
-  const now = new Date();
-  if (now.getHours() < 4) {
-    now.setDate(now.getDate() - 1);
+  // The app's days are IST days: the client writes workouts.date and
+  // diet_logs.date from the user's IST device clock, so the server has to
+  // ask the same question in IST. Before 04:00 IST the day still counts as
+  // yesterday, so a late-night session lands on the day it belongs to.
+  const ist = nowInIST();
+  if (ist.getHours() < 4) {
+    ist.setDate(ist.getDate() - 1);
   }
-  return now.toISOString().slice(0, 10);
+  return formatDateFields(ist);
 }
 
 function nowInIST() {
@@ -377,13 +390,16 @@ async function checkLeaderboardChanges() {
 async function checkWeeklySummary() {
   const ist = nowInIST();
   const isSunday = ist.getDay() === 0;
-  const isEveningWindow = ist.getHours() === 18;
+  // Any run from 18:00 IST onwards, not only one landing inside the 18th
+  // hour: the trigger can be late, and last_weekly_summary_date below
+  // already stops a second send on the same day.
+  const isEveningWindow = ist.getHours() >= 18;
   if (!isSunday || !isEveningWindow) return;
 
   const todayStr = todayDateString();
   const weekAgo = new Date(ist);
   weekAgo.setDate(weekAgo.getDate() - 7);
-  const weekAgoStr = weekAgo.toISOString().slice(0, 10);
+  const weekAgoStr = formatDateFields(weekAgo);
 
   const { data: users, error } = await supabase.from('users').select('id, name, last_weekly_summary_date');
   if (error) {
@@ -406,16 +422,55 @@ async function checkWeeklySummary() {
   }
 }
 
+const CHECKS = [
+  ['nudges', checkAndSendNudges],
+  ['diet', checkMissedDietLog],
+  ['streaks', checkStreakEvents],
+  ['prs', checkNewPRs],
+  ['friend activity', checkFriendActivity],
+  ['group joins', checkGroupJoins],
+  ['leaderboard', checkLeaderboardChanges],
+  ['weekly summary', checkWeeklySummary],
+];
+
+let runInFlight = false;
+
+// One pass over every check. Each check is isolated, so one failing call to
+// Supabase or FCM no longer skips the checks behind it. Safe to call more
+// often than needed: every check guards against re-notifying.
+export async function runAllChecks() {
+  if (runInFlight) {
+    console.log('[checks] Previous run still in flight, skipping this one');
+    return { skipped: true };
+  }
+  runInFlight = true;
+  const startedAt = Date.now();
+  const failed = [];
+  try {
+    for (const [name, check] of CHECKS) {
+      try {
+        await check();
+      } catch (err) {
+        failed.push(name);
+        console.error(`[${name}] Check failed:`, err.message);
+      }
+    }
+  } finally {
+    runInFlight = false;
+  }
+  return { ran: CHECKS.length, failed, ms: Date.now() - startedAt };
+}
+
 export function startNudgeScheduler() {
-  cron.schedule('*/15 * * * *', async () => {
-    await checkAndSendNudges();
-    await checkMissedDietLog();
-    await checkStreakEvents();
-    await checkNewPRs();
-    await checkFriendActivity();
-    await checkGroupJoins();
-    await checkLeaderboardChanges();
-    await checkWeeklySummary();
+  // On a sleeping host (Render's free plan spins the service down after 15
+  // idle minutes) this timer does not fire, so there the checks are driven
+  // by POST /internal/run-checks and this is turned off.
+  if (process.env.DISABLE_IN_PROCESS_CRON === 'true') {
+    console.log('In-process cron disabled; expecting POST /internal/run-checks');
+    return;
+  }
+  cron.schedule('*/15 * * * *', () => {
+    runAllChecks();
   });
   console.log('Nudge scheduler started (checks every 15 minutes)');
 }
