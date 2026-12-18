@@ -5,7 +5,7 @@ plugins {
     alias(libs.plugins.androidMultiplatformLibrary)
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
-    kotlin("plugin.serialization") version "2.1.0" // add this
+    alias(libs.plugins.kotlinSerialization)
 }
 
 kotlin {
@@ -48,7 +48,7 @@ kotlin {
             implementation("io.ktor:ktor-client-okhttp:3.0.3")
             implementation("com.google.firebase:firebase-messaging-ktx:24.1.0")
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
-            implementation("androidx.activity:activity-compose:1.9.3")
+            implementation(libs.androidx.activity.compose)
             implementation("androidx.health.connect:connect-client:1.1.0")
             implementation("androidx.work:work-runtime-ktx:2.9.1")
         }

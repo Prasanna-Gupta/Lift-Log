@@ -16,7 +16,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
-import androidx.compose.ui.graphics.Color
 
 private enum class HealthConnectState { CHECKING, NOT_INSTALLED, NOT_CONNECTED, CONNECTED }
 
