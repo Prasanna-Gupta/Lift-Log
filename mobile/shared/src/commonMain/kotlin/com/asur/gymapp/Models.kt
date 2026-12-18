@@ -122,6 +122,7 @@ data class UserProfileRow(
     val feed_visible: Boolean? = null,
     val feed_visible_workouts: Boolean? = true,
     val feed_visible_diet: Boolean? = true,
+    val feed_visible_cardio: Boolean? = true,
     val show_in_status_row: Boolean? = true,
     val show_on_leaderboard: Boolean? = true,
     val created_at: String? = null,

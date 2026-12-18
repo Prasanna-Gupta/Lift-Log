@@ -288,6 +288,15 @@ fun ProfileScreen(onNestedChange: (Boolean) -> Unit = {}) {
                         )
                         HorizontalDivider(color = AppColors.Divider)
                         PrivacyToggleRow(
+                            title = "Cardio",
+                            subtitle = "Visible in your groups' feed",
+                            checked = p?.feed_visible_cardio ?: true,
+                            onCheckedChange = { visible ->
+                                scope.launch { updateFeedVisibleCardio(visible); loadAll() }
+                            }
+                        )
+                        HorizontalDivider(color = AppColors.Divider)
+                        PrivacyToggleRow(
                             title = "\"Who's active today\"",
                             subtitle = "Show me in the status row on Home",
                             checked = p?.show_in_status_row ?: true,
