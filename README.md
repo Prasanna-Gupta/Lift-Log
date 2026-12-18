@@ -36,14 +36,14 @@ Every primary flow is built, wired to Supabase, and has been through a full visu
 - Diet logging — USDA food search, portion picker, calculated daily targets (Mifflin-St Jeor)
 - Home feed — grouped by user, 3-day activity window, group "trained today" status row
 - Streaks — Postgres-trigger-based, single-miss grace rule, correctly excludes empty day-cards (see below)
-- Nudges — FCM push, `node-cron` scheduler on the backend
+- Nudges — FCM push, driven by an hourly trigger into `POST /internal/run-checks` (see [docs/nudge-scheduling.md](docs/nudge-scheduling.md))
 - Profile — stats, streak heatmap, editable details, feed visibility toggle
 - Progress — PRs with estimated 1RM, volume charts (week/month/all-time), calendar-aligned ranges
 - Progress photos — private storage, month-grouped grid
 
 ### Known limitations
 - **iOS is unbuilt.** The KMP structure supports it but it's never been run on a simulator or device.
-- **Backend runs locally only.** Nudges only fire while the dev machine is running `npm run dev`. Not yet deployed to Railway/Render.
+- **Nudge delivery depends on an external trigger.** The backend is deployed on Render's free plan, which spins the service down after 15 idle minutes, so the in-process `node-cron` timer cannot be relied on. An hourly `pg_cron` + `pg_net` call into `POST /internal/run-checks` drives the checks instead; without that configured, nudges only fire when the service happens to be awake. Setup and verification: [docs/nudge-scheduling.md](docs/nudge-scheduling.md).
 - **USDA food search hits the live API per request.** Local database import (Foundation Foods + SR Legacy datasets) is parked pending manual download — the sandbox environment can't reach `fdc.nal.usda.gov`.
 - **No body measurements feature.** Distinct from progress photos; no schema or screen exists yet.
 - **Only one privacy toggle** (`feed_visible`), not granular per-metric controls.
