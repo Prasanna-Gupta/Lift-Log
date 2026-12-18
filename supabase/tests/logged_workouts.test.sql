@@ -7,7 +7,10 @@ insert into auth.users (id, email) values
   ('bbbbbbbb-0000-0000-0000-0000000000b2', 'view-b@test.dev');
 insert into public.users (id, name, email) values
   ('aaaaaaaa-0000-0000-0000-0000000000a1', 'A', 'view-a@test.dev'),
-  ('bbbbbbbb-0000-0000-0000-0000000000b2', 'B', 'view-b@test.dev');
+  ('bbbbbbbb-0000-0000-0000-0000000000b2', 'B', 'view-b@test.dev')
+on conflict (id) do update set
+  name = excluded.name,
+  email = excluded.email;
 insert into public.exercises (id, name) values ('e0000000-0000-0000-0000-0000000000c1', 'Squat');
 
 set local role authenticated;

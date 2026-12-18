@@ -10,7 +10,12 @@ insert into auth.users (id, email) values
 insert into public.users (id, name, email, feed_visible_workouts, feed_visible_diet) values
   ('aaaaaaaa-0000-0000-0000-00000000f001', 'Ann',   'feed-a@test.dev', true, true),
   ('bbbbbbbb-0000-0000-0000-00000000f002', 'Ben',   'feed-b@test.dev', true, true),
-  ('cccccccc-0000-0000-0000-00000000f003', 'Cleo',  'feed-c@test.dev', true, true);
+  ('cccccccc-0000-0000-0000-00000000f003', 'Cleo',  'feed-c@test.dev', true, true)
+on conflict (id) do update set
+  name = excluded.name,
+  email = excluded.email,
+  feed_visible_workouts = excluded.feed_visible_workouts,
+  feed_visible_diet = excluded.feed_visible_diet;
 insert into public.exercises (id, name) values ('e0000000-0000-0000-0000-00000000f0e1', 'Row');
 -- group: Ann + Ben. Cleo is a stranger.
 insert into public.groups (id, name, invite_code, created_by) values ('90000000-0000-0000-0000-0000000000f9', 'G', 'FEED01', 'aaaaaaaa-0000-0000-0000-00000000f001');

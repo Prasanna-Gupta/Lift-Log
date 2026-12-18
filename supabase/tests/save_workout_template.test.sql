@@ -7,7 +7,10 @@ insert into auth.users (id, email) values
   ('bbbbbbbb-0000-0000-0000-000000000002', 'b@test.dev');
 insert into public.users (id, name, email) values
   ('aaaaaaaa-0000-0000-0000-000000000001', 'A', 'a@test.dev'),
-  ('bbbbbbbb-0000-0000-0000-000000000002', 'B', 'b@test.dev');
+  ('bbbbbbbb-0000-0000-0000-000000000002', 'B', 'b@test.dev')
+on conflict (id) do update set
+  name = excluded.name,
+  email = excluded.email;
 insert into public.exercises (id, name) values
   ('e0000000-0000-0000-0000-000000000001', 'Bench Press'),
   ('e0000000-0000-0000-0000-000000000002', 'Overhead Press'),
