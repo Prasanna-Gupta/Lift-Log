@@ -62,7 +62,11 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - uses: android-actions/setup-android@v3
+      # No android-actions/setup-android here. The ubuntu-latest image already
+      # ships the SDK at /usr/local/lib/android/sdk with ANDROID_HOME set and
+      # licences accepted, and that action additionally runs `sdkmanager tools`
+      # — a package Google has removed from the repository, so it fails every
+      # time. AGP downloads the compileSdk 36 platform itself if it is absent.
       - uses: gradle/actions/setup-gradle@v4
       # Deliberately not :shared:allTests. That pulls in the iOS targets,
       # which have no actuals for DraftStorage, registerFcmToken or
