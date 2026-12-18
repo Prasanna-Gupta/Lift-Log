@@ -9,7 +9,11 @@ insert into auth.users (id, email) values
 insert into public.users (id, name, email, feed_visible_cardio) values
   ('aaaaaaaa-0000-0000-0000-0000000ca001', 'Ann',  'cardio-a@test.dev', true),
   ('bbbbbbbb-0000-0000-0000-0000000ca002', 'Ben',  'cardio-b@test.dev', true),
-  ('cccccccc-0000-0000-0000-0000000ca003', 'Cleo', 'cardio-c@test.dev', true);
+  ('cccccccc-0000-0000-0000-0000000ca003', 'Cleo', 'cardio-c@test.dev', true)
+on conflict (id) do update set
+  name = excluded.name,
+  email = excluded.email,
+  feed_visible_cardio = excluded.feed_visible_cardio;
 insert into public.groups (id, name, invite_code, created_by) values ('90000000-0000-0000-0000-00000000ca09', 'G', 'CARD01', 'aaaaaaaa-0000-0000-0000-0000000ca001');
 insert into public.group_members (group_id, user_id) values
   ('90000000-0000-0000-0000-00000000ca09', 'aaaaaaaa-0000-0000-0000-0000000ca001'),

@@ -5,6 +5,7 @@ import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.storage.storage
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.datetime.DatePeriod
@@ -129,9 +130,25 @@ suspend fun uploadProgressPhoto(bytes: ByteArray, fileExtension: String) {
     val userId = supabase.auth.currentUserOrNull()?.id ?: error("Not logged in")
     val path = "$userId/${Clock.System.now().toEpochMilliseconds()}.$fileExtension"
     supabase.storage.from("progress-photos").upload(path, bytes)
-    supabase.postgrest.from("progress_photos").insert(
-        ProgressPhotoInsert(user_id = userId, storage_path = path, date = logDateForNow())
-    )
+    try {
+        supabase.postgrest.from("progress_photos").insert(
+            ProgressPhotoInsert(user_id = userId, storage_path = path, date = logDateForNow())
+        )
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        // The row is what makes the file reachable. Without it the upload is
+        // invisible to the app but still fills the project's storage quota,
+        // so take the file back out before reporting the failure.
+        try {
+            supabase.storage.from("progress-photos").delete(path)
+        } catch (cleanupError: CancellationException) {
+            throw cleanupError
+        } catch (cleanupError: Exception) {
+            // Nothing more to do; the original failure is the one to report.
+        }
+        throw e
+    }
 }
 
 suspend fun getPhotoUrl(storagePath: String): String {
