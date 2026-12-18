@@ -49,17 +49,17 @@ private val emptySummary = ProgressSummary(
 )
 
 // Epley formula — standard, simple estimated 1RM calculation
-private fun estimated1RM(weight: Double, reps: Int): Double =
+internal fun estimated1RM(weight: Double, reps: Int): Double =
     if (reps <= 1) weight else weight * (1 + reps / 30.0)
 
 private fun wt(s: SetWithExercise): Double = s.weight ?: 0.0
 private fun rp(s: SetWithExercise): Int = s.reps ?: 0
 
 /** Monday-start week. For Sunday-start, use `day.dayOfWeek.value % 7`. */
-private fun startOfWeek(day: LocalDate): LocalDate =
+internal fun startOfWeek(day: LocalDate): LocalDate =
     day.minus(DatePeriod(days = day.dayOfWeek.isoDayNumber - 1))
 
-private fun startOfMonth(day: LocalDate): LocalDate =
+internal fun startOfMonth(day: LocalDate): LocalDate =
     LocalDate(day.year, day.month.number, 1)
 
 suspend fun fetchProgressSummary(): ProgressSummary {
