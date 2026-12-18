@@ -9,6 +9,7 @@ import streaksRoutes from './routes/streaks.js';
 import nudgesRoutes from './routes/nudges.js';
 import foodRoutes from './routes/food.js';
 import devicesRoutes from './routes/devices.js';
+import internalRoutes from './routes/internal.js';
 import { startNudgeScheduler } from './nudgeScheduler.js';
 
 const fastify = Fastify({ logger: true });
@@ -23,6 +24,7 @@ fastify.register(streaksRoutes);
 fastify.register(nudgesRoutes);
 fastify.register(foodRoutes);
 fastify.register(devicesRoutes);
+fastify.register(internalRoutes);
 
 const port = process.env.PORT || 3000;
 
