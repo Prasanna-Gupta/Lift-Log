@@ -11,7 +11,10 @@ insert into auth.users (id, email) values
 insert into public.users (id, name, email) values
   ('aaaaaaaa-0000-0000-0000-00000000a001', 'A', 'sec-a@test.dev'),
   ('bbbbbbbb-0000-0000-0000-00000000b002', 'B', 'sec-b@test.dev'),
-  ('cccccccc-0000-0000-0000-00000000c003', 'C', 'sec-c@test.dev');
+  ('cccccccc-0000-0000-0000-00000000c003', 'C', 'sec-c@test.dev')
+on conflict (id) do update set
+  name = excluded.name,
+  email = excluded.email;
 insert into public.exercises (id, name) values ('e0000000-0000-0000-0000-00000000e001', 'Squat');
 insert into public.workouts (id, user_id, date) values ('10000000-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-00000000a001', date '2026-01-01');
 insert into public.workout_sets (workout_id, exercise_id, set_number, weight, reps)

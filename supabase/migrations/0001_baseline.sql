@@ -2,6 +2,7 @@
 -- Prerequisite extension (not part of a public-schema dump):
 create extension if not exists pg_trgm with schema public;
 -- NOT captured here: auth.users trigger(s) and storage.* buckets/policies (outside the public schema).
+-- Those are recorded in 0006, so the migrations together now rebuild a working project.
 --
 -- PostgreSQL database dump
 --
