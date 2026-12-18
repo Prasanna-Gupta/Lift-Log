@@ -17,24 +17,23 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
-import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalTime::class)
 @Composable
-fun NotificationsScreen(onBack: () -> Unit) {
-    val scope = rememberCoroutineScope()
-    var notifications by remember { mutableStateOf<List<NotificationRow>>(emptyList()) }
-    var loading by remember { mutableStateOf(true) }
-
-    suspend fun refresh() {
-        notifications = fetchNotifications()
-        loading = false
-    }
-
-    LaunchedEffect(Unit) { refresh() }
+fun NotificationsScreen(
+    onBack: () -> Unit,
+    // An initializer is required here: common code cannot instantiate a
+    // ViewModel from its type, because the native targets have no reflection.
+    viewModel: NotificationsViewModel = viewModel { NotificationsViewModel() },
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    // Read once into a local: a delegated property cannot be smart-cast, so
+    // the branches below would each need an explicit cast otherwise.
+    val current = state
 
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
@@ -53,65 +52,97 @@ fun NotificationsScreen(onBack: () -> Unit) {
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.weight(1f)
             )
-            if (notifications.any { !it.is_read }) {
+            if (current is NotificationsUiState.Loaded && current.hasUnread) {
                 Text(
                     "Mark all read",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.clickable {
-                        scope.launch {
-                            markAllNotificationsRead()
-                            refresh()
-                        }
-                    }
+                    modifier = Modifier.clickable { viewModel.onMarkAllReadClicked() }
                 )
             }
         }
 
-        if (loading) {
-            Box(modifier = Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-            }
-        } else if (notifications.isEmpty()) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(top = 60.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Box(
-                    modifier = Modifier.size(56.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surface),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Filled.Notifications, contentDescription = null, tint = AppColors.TextTertiary, modifier = Modifier.size(24.dp))
+        when (current) {
+            is NotificationsUiState.Loading -> {
+                Box(modifier = Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                 }
-                Spacer(Modifier.height(16.dp))
-                Text("Nothing yet", style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp), fontWeight = FontWeight.Medium)
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    "Streak milestones, nudges, and group activity will show up here.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+            }
+
+            is NotificationsUiState.Failed -> {
+                EmptyNotificationsMessage(
+                    title = "Couldn't load notifications",
+                    body = current.message,
+                    actionLabel = "Try again",
+                    onAction = viewModel::load
                 )
             }
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                contentPadding = PaddingValues(bottom = 24.dp)
-            ) {
-                itemsIndexed(notifications, key = { _, n -> n.id }) { index, notification ->
-                    NotificationRowItem(
-                        notification = notification,
-                        onClick = {
-                            if (!notification.is_read) {
-                                scope.launch {
-                                    markNotificationRead(notification.id)
-                                    refresh()
-                                }
+
+            is NotificationsUiState.Loaded -> {
+                if (current.notifications.isEmpty()) {
+                    EmptyNotificationsMessage(
+                        title = "Nothing yet",
+                        body = "Streak milestones, nudges, and group activity will show up here."
+                    )
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                        contentPadding = PaddingValues(bottom = 24.dp)
+                    ) {
+                        itemsIndexed(current.notifications, key = { _, n -> n.id }) { index, notification ->
+                            NotificationRowItem(
+                                notification = notification,
+                                onClick = { viewModel.onNotificationOpened(notification.id) }
+                            )
+                            if (index < current.notifications.lastIndex) {
+                                HorizontalDivider(color = AppColors.Divider)
                             }
                         }
-                    )
-                    if (index < notifications.lastIndex) HorizontalDivider(color = AppColors.Divider)
+                    }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun EmptyNotificationsMessage(
+    title: String,
+    body: String,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(top = 60.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            modifier = Modifier.size(56.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surface),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                Icons.Filled.Notifications,
+                contentDescription = null,
+                tint = AppColors.TextTertiary,
+                modifier = Modifier.size(24.dp)
+            )
+        }
+        Spacer(Modifier.height(16.dp))
+        Text(title, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp), fontWeight = FontWeight.Medium)
+        Spacer(Modifier.height(6.dp))
+        Text(
+            body,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (actionLabel != null && onAction != null) {
+            Spacer(Modifier.height(16.dp))
+            Text(
+                actionLabel,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.clickable(onClick = onAction)
+            )
         }
     }
 }
@@ -142,11 +173,15 @@ private fun NotificationRowItem(notification: NotificationRow, onClick: () -> Un
     }
 }
 
+/**
+ * "3h ago" and friends. [now] is injectable so the thresholds can be tested at
+ * a fixed instant; callers pass nothing and get the system clock.
+ */
 @OptIn(ExperimentalTime::class)
-private fun relativeTimeAgo(isoTimestamp: String): String {
+internal fun relativeTimeAgo(isoTimestamp: String, now: Instant = Clock.System.now()): String {
     return try {
         val then = Instant.parse(isoTimestamp)
-        val diff = (Clock.System.now() - then).inWholeSeconds.coerceAtLeast(0)
+        val diff = (now - then).inWholeSeconds.coerceAtLeast(0)
         when {
             diff < 60 -> "just now"
             diff < 3600 -> "${diff / 60}m ago"
