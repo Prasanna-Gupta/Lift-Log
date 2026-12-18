@@ -237,14 +237,16 @@ async function checkFriendActivity() {
   if (!unnotified || unnotified.length === 0) return;
 
   for (const item of unnotified) {
-    const { data: actorRows } = await supabase.from('users').select('id, name, feed_visible_workouts, feed_visible_diet').eq('id', item.user_id).limit(1);
+    const { data: actorRows } = await supabase.from('users').select('id, name, feed_visible_workouts, feed_visible_diet, feed_visible_cardio').eq('id', item.user_id).limit(1);
     const actor = actorRows?.[0];
 
     const visibleForThisType = item.activity_type === 'workout'
       ? actor?.feed_visible_workouts !== false
       : item.activity_type === 'diet'
         ? actor?.feed_visible_diet !== false
-        : true;
+        : item.activity_type === 'cardio'
+          ? actor?.feed_visible_cardio !== false
+          : false; // unknown types never notify
 
     if (!actor || !visibleForThisType) {
       await supabase.from('activity_feed').update({ friends_notified: true }).eq('id', item.id);
@@ -266,6 +268,9 @@ async function checkFriendActivity() {
     } else if (item.activity_type === 'diet') {
       const { data: d } = await supabase.from('diet_logs').select('meal_label').eq('id', item.reference_id).limit(1);
       detail = `logged food: ${d?.[0]?.meal_label ?? 'Entry'}`;
+    } else if (item.activity_type === 'cardio') {
+      const { data: c } = await supabase.from('cardio_sessions').select('title, activity_type').eq('id', item.reference_id).limit(1);
+      detail = `logged cardio: ${c?.[0]?.title ?? c?.[0]?.activity_type ?? 'Session'}`;
     }
 
     const message = `${actor.name} ${detail}`;

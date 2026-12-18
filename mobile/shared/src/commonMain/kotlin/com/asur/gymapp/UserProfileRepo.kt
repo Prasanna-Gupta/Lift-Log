@@ -196,6 +196,13 @@ suspend fun updateFeedVisibleDiet(visible: Boolean) {
     ) { filter { eq("id", userId) } }
 }
 
+suspend fun updateFeedVisibleCardio(visible: Boolean) {
+    val userId = supabase.auth.currentUserOrNull()?.id ?: return
+    supabase.postgrest.from("users").update(
+        buildJsonObject { put("feed_visible_cardio", visible) }
+    ) { filter { eq("id", userId) } }
+}
+
 suspend fun updateShowInStatusRow(visible: Boolean) {
     val userId = supabase.auth.currentUserOrNull()?.id ?: return
     supabase.postgrest.from("users").update(

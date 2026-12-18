@@ -1,5 +1,6 @@
 package com.asur.gymapp
 
+import kotlin.coroutines.cancellation.CancellationException
 import android.util.Log
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
@@ -131,18 +132,25 @@ actual suspend fun syncHealthConnectData() {
             val calories = caloriesResult?.get(TotalCaloriesBurnedRecord.ENERGY_TOTAL)?.inKilocalories?.toInt()
             val sessionDate = session.startTime.atZone(zone).toLocalDate().toString()
 
-            supabase.postgrest.from("cardio_sessions").upsert(
-                CardioSessionInsert(
-                    user_id = userId,
-                    external_id = session.metadata.id,
-                    activity_type = exerciseTypeName(session.exerciseType),
-                    title = session.title,
-                    start_time = session.startTime.toString(),
-                    end_time = session.endTime.toString(),
-                    calories_burned = calories,
-                    date = sessionDate
-                )
-            ) { onConflict = "user_id, external_id" }
+            try {
+                supabase.postgrest.from("cardio_sessions").upsert(
+                    CardioSessionInsert(
+                        user_id = userId,
+                        external_id = session.metadata.id,
+                        activity_type = exerciseTypeName(session.exerciseType),
+                        title = session.title,
+                        start_time = session.startTime.toString(),
+                        end_time = session.endTime.toString(),
+                        calories_burned = calories,
+                        date = sessionDate
+                    )
+                ) { onConflict = "user_id, external_id" }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // One failing session must not skip the other sessions or the steps sync below.
+                Log.e("HealthConnect", "Session ${session.metadata.id} failed to sync: ${e.message}")
+            }
         }
 
         val stepsAggregate = try {
