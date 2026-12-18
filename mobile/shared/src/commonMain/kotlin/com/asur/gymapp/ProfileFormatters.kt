@@ -15,12 +15,12 @@ private fun parseIso(iso: String?): LocalDate? {
 
 fun formatDayMonth(iso: String?): String {
     val d = parseIso(iso) ?: return "—"
-    return "${monthAbbrev[d.monthNumber - 1]} ${d.dayOfMonth}"
+    return "${monthAbbrev[d.month.number - 1]} ${d.day}"
 }
 
 fun formatMonthYear(iso: String?): String {
     val d = parseIso(iso) ?: return "—"
-    return "${monthAbbrev[d.monthNumber - 1]} ${d.year}"
+    return "${monthAbbrev[d.month.number - 1]} ${d.year}"
 }
 
 fun Double.oneDecimal(): String {

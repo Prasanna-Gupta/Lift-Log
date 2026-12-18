@@ -195,7 +195,7 @@ fun ProgressScreen(onBack: () -> Unit) {
                             )
                             Range.ALL -> VolumeBarChart(
                                 bars = s.monthlyVolumeAllTime,
-                                labelFor = { monthInitial(it.monthNumber) },
+                                labelFor = { monthInitial(it.month.number) },
                                 highlightIndex = s.monthlyVolumeAllTime.lastIndex
                             )
                         }

@@ -59,7 +59,7 @@ private fun startOfWeek(day: LocalDate): LocalDate =
     day.minus(DatePeriod(days = day.dayOfWeek.isoDayNumber - 1))
 
 private fun startOfMonth(day: LocalDate): LocalDate =
-    LocalDate(day.year, day.monthNumber, 1)
+    LocalDate(day.year, day.month.number, 1)
 
 suspend fun fetchProgressSummary(): ProgressSummary {
     val userId = supabase.auth.currentUserOrNull()?.id ?: return emptySummary

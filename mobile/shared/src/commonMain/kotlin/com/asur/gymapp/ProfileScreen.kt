@@ -28,7 +28,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PhotoCamera
-import androidx.compose.material.icons.filled.ShowChart
+import androidx.compose.material.icons.automirrored.filled.ShowChart
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -325,7 +325,7 @@ fun ProfileScreen(onNestedChange: (Boolean) -> Unit = {}) {
                     Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                         ActionRow(Icons.Filled.Notifications, "Notifications", badgeCount = unreadCount) { showNotifications = true }
                         HorizontalDivider(color = AppColors.Divider)
-                        ActionRow(Icons.Filled.ShowChart, "View progress") { showProgress = true }
+                        ActionRow(Icons.AutoMirrored.Filled.ShowChart, "View progress") { showProgress = true }
                         ActionRow(Icons.Filled.PhotoCamera, "Progress photos", showDivider = false) { showPhotos = true }
                     }
                 }
