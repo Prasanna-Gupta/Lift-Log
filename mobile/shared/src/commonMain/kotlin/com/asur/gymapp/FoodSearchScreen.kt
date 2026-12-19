@@ -5,7 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -18,6 +17,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -28,65 +28,34 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.delay
-import io.github.jan.supabase.auth.providers.invoke
-import kotlinx.coroutines.launch
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 
 @Composable
 fun FoodSearchScreen(
-    onFoodSelected: (calories: Int, proteinG: Double, fatG: Double, fiberG: Double, label: String) -> Unit,
-    onBack: () -> Unit
+    onFoodSelected: (NewDietEntry) -> Unit,
+    onBack: () -> Unit,
+    // An initializer is required in common code; see NotificationsScreen.
+    viewModel: FoodSearchViewModel = viewModel { FoodSearchViewModel() },
 ) {
-    val scope = rememberCoroutineScope()
-    var query by remember { mutableStateOf("") }
-    var results by remember { mutableStateOf<List<FoodSearchResult>>(emptyList()) }
-    var searching by remember { mutableStateOf(false) }
-    var hasSearched by remember { mutableStateOf(false) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
-    var selectedFood by remember { mutableStateOf<FoodDetail?>(null) }
-    var loadingPortions by remember { mutableStateOf(false) }
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val query = state.query
+    val results = state.results.orEmpty()
 
-    fun runSearch() {
-        if (query.isBlank()) return
-        scope.launch {
-            searching = true
-            errorMessage = null
-            try {
-                results = searchFood(query)
-                hasSearched = true
-            } catch (e: Exception) {
-                errorMessage = "Search failed. ${e.message}"
-            } finally {
-                searching = false
-            }
-        }
+    val exit = {
+        viewModel.onExit()
+        onBack()
     }
 
-    LaunchedEffect(query) {
-        if (query.isBlank()) {
-            results = emptyList()
-            hasSearched = false
-            return@LaunchedEffect
-        }
-        delay(300)
-        searching = true
-        errorMessage = null
-        try {
-            results = searchFood(query)
-            hasSearched = true
-        } catch (e: Exception) {
-            errorMessage = "Search failed. ${e.message}"
-        } finally {
-            searching = false
-        }
-    }
-
-    val food = selectedFood
+    val food = state.selectedFood
     if (food != null) {
         PortionPickerScreen(
             food = food,
-            onConfirm = { calories, protein, fat, fiber, label -> onFoodSelected(calories, protein, fat, fiber, label) },
-            onBack = { selectedFood = null }
+            onConfirm = { entry ->
+                viewModel.onExit()
+                onFoodSelected(entry)
+            },
+            onBack = viewModel::onPortionPickerBack
         )
         return
     }
@@ -99,7 +68,7 @@ fun FoodSearchScreen(
             Icon(
                 Icons.AutoMirrored.Filled.ArrowBack,
                 contentDescription = "Back",
-                modifier = Modifier.size(22.dp).clickable(onClick = onBack)
+                modifier = Modifier.size(22.dp).clickable(onClick = exit)
             )
             Spacer(Modifier.width(14.dp))
             Text("Search food", style = MaterialTheme.typography.titleLarge.copy(fontSize = 19.sp), fontWeight = FontWeight.Medium)
@@ -120,12 +89,12 @@ fun FoodSearchScreen(
                 }
                 BasicTextField(
                     value = query,
-                    onValueChange = { query = it },
+                    onValueChange = viewModel::onQueryChange,
                     singleLine = true,
                     textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
                     cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { runSearch() }),
+                    keyboardActions = KeyboardActions(onSearch = { viewModel.onSearchAction() }),
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -134,23 +103,23 @@ fun FoodSearchScreen(
                     Icons.Filled.Close,
                     contentDescription = "Clear",
                     tint = AppColors.TextTertiary,
-                    modifier = Modifier.size(15.dp).clickable { query = ""; results = emptyList(); hasSearched = false }
+                    modifier = Modifier.size(15.dp).clickable(onClick = viewModel::onClearQuery)
                 )
             }
         }
 
         Spacer(Modifier.height(20.dp))
 
-        errorMessage?.let {
+        state.error?.let {
             Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             Spacer(Modifier.height(16.dp))
         }
 
-        if (searching || loadingPortions) {
+        if (state.searching || state.loadingFood) {
             Box(modifier = Modifier.fillMaxWidth().padding(top = 40.dp), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
             }
-        } else if (!hasSearched) {
+        } else if (state.results == null) {
             Column(modifier = Modifier.fillMaxWidth().padding(top = 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(Icons.Filled.Search, contentDescription = null, tint = AppColors.TextTertiary, modifier = Modifier.size(26.dp))
                 Spacer(Modifier.height(12.dp))
@@ -164,7 +133,7 @@ fun FoodSearchScreen(
             Column(modifier = Modifier.fillMaxWidth().padding(top = 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(Icons.Filled.SearchOff, contentDescription = null, tint = AppColors.TextTertiary, modifier = Modifier.size(26.dp))
                 Spacer(Modifier.height(12.dp))
-                Text("No results for \"$query\"", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                Text("No results for \"${state.resultsQuery}\"", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
             }
         } else {
             LazyColumn(
@@ -177,19 +146,7 @@ fun FoodSearchScreen(
                 itemsIndexed(results, key = { _, r -> r.fdcId }) { index, result ->
                     Row(
                         modifier = Modifier.fillMaxWidth()
-                            .clickable {
-                                scope.launch {
-                                    loadingPortions = true
-                                    errorMessage = null
-                                    try {
-                                        selectedFood = getFoodPortions(result.fdcId)
-                                    } catch (e: Exception) {
-                                        errorMessage = "Couldn't load portion data. ${e.message}"
-                                    } finally {
-                                        loadingPortions = false
-                                    }
-                                }
-                            }
+                            .clickable { viewModel.onResultClicked(result.fdcId) }
                             .padding(vertical = 13.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -217,7 +174,7 @@ fun FoodSearchScreen(
 @Composable
 private fun PortionPickerScreen(
     food: FoodDetail,
-    onConfirm: (calories: Int, proteinG: Double, fatG: Double, fiberG: Double, label: String) -> Unit,
+    onConfirm: (NewDietEntry) -> Unit,
     onBack: () -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
@@ -251,22 +208,24 @@ private fun PortionPickerScreen(
 @Composable
 private fun ColumnScope.PortionListPicker(
     food: FoodDetail,
-    onConfirm: (calories: Int, proteinG: Double, fatG: Double, fiberG: Double, label: String) -> Unit
+    onConfirm: (NewDietEntry) -> Unit
 ) {
-    var selectedPortion by remember { mutableStateOf(food.portions.firstOrNull()) }
-    var quantityText by remember { mutableStateOf("1") }
-    val quantity = quantityText.toDoubleOrNull()
+    // Saveable and keyed to the food, so rotating keeps the choice.
+    var selectedIndex by rememberSaveable(food.fdcId) { mutableStateOf(0) }
+    var quantityText by rememberSaveable(food.fdcId) { mutableStateOf("1") }
+    val selectedPortion = food.portions.getOrNull(selectedIndex)
+    val quantity = parsePositiveAmount(quantityText)
 
     Text("PORTION", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(start = 2.dp, bottom = 8.dp))
 
     LazyColumn(modifier = Modifier.weight(1f)) {
-        items(food.portions) { portion ->
-            val selected = portion == selectedPortion
+        itemsIndexed(food.portions) { index, portion ->
+            val selected = index == selectedIndex
             Row(
                 modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(if (selected) AppColors.AccentContainer else MaterialTheme.colorScheme.surface)
-                    .clickable { selectedPortion = portion }
+                    .clickable { selectedIndex = index }
                     .padding(horizontal = 16.dp, vertical = 13.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
@@ -293,7 +252,7 @@ private fun ColumnScope.PortionListPicker(
         Text("Quantity", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
         BasicTextField(
             value = quantityText,
-            onValueChange = { raw -> quantityText = raw.filter { it.isDigit() || it == '.' }.take(5) },
+            onValueChange = { raw -> quantityText = sanitizeAmount(raw, maxLength = 5) },
             singleLine = true,
             textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.End),
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
@@ -301,13 +260,13 @@ private fun ColumnScope.PortionListPicker(
             modifier = Modifier.width(60.dp)
         )
     }
-    if (quantity == null || quantity <= 0) {
+    if (quantity == null) {
         Spacer(Modifier.height(6.dp))
         Text("Enter a quantity greater than 0", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
     }
 
     Spacer(Modifier.height(16.dp))
-    val valid = selectedPortion != null && quantity != null && quantity > 0
+    val valid = selectedPortion != null && quantity != null
     Row(
         modifier = Modifier.fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
@@ -315,16 +274,7 @@ private fun ColumnScope.PortionListPicker(
             .clickable(enabled = valid) {
                 val portion = selectedPortion ?: return@clickable
                 val qty = quantity ?: return@clickable
-                val totalGrams = portion.grams * qty
-                val scale = totalGrams / 100.0
-                val qtyLabel = if (qty == qty.toInt().toDouble()) qty.toInt().toString() else qty.toString()
-                onConfirm(
-                    ((food.caloriesPer100g ?: 0.0) * scale).toInt(),
-                    (food.proteinPer100g ?: 0.0) * scale,
-                    (food.fatPer100g ?: 0.0) * scale,
-                    (food.fiberPer100g ?: 0.0) * scale,
-                    "${food.description} ($qtyLabel × ${portion.label})"
-                )
+                onConfirm(portionDietEntry(food, portion, qty))
             }
             .padding(vertical = 15.dp),
         horizontalArrangement = Arrangement.Center
@@ -342,10 +292,10 @@ private fun ColumnScope.PortionListPicker(
 @Composable
 private fun ColumnScope.GramsEntryPicker(
     food: FoodDetail,
-    onConfirm: (calories: Int, proteinG: Double, fatG: Double, fiberG: Double, label: String) -> Unit
+    onConfirm: (NewDietEntry) -> Unit
 ) {
-    var gramsText by remember { mutableStateOf("100") }
-    val grams = gramsText.toDoubleOrNull()
+    var gramsText by rememberSaveable(food.fdcId) { mutableStateOf("100") }
+    val grams = parsePositiveAmount(gramsText)
 
     Text(
         "No preset portions for this food — enter the weight directly.",
@@ -363,7 +313,7 @@ private fun ColumnScope.GramsEntryPicker(
     ) {
         BasicTextField(
             value = gramsText,
-            onValueChange = { raw -> gramsText = raw.filter { it.isDigit() || it == '.' }.take(6) },
+            onValueChange = { raw -> gramsText = sanitizeAmount(raw, maxLength = 6) },
             singleLine = true,
             textStyle = MaterialTheme.typography.headlineMedium.copy(
                 fontSize = 28.sp,
@@ -377,29 +327,21 @@ private fun ColumnScope.GramsEntryPicker(
         Text("g", style = MaterialTheme.typography.bodyMedium, color = AppColors.TextTertiary)
     }
 
-    if (grams == null || grams <= 0) {
+    if (grams == null) {
         Spacer(Modifier.height(6.dp))
         Text("Enter a weight greater than 0", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
     }
 
     Spacer(Modifier.weight(1f))
 
-    val valid = grams != null && grams > 0
+    val valid = grams != null
     Row(
         modifier = Modifier.fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
             .background(if (valid) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
             .clickable(enabled = valid) {
                 val g = grams ?: return@clickable
-                val scale = g / 100.0
-                val gramsLabel = if (g == g.toInt().toDouble()) g.toInt().toString() else g.toString()
-                onConfirm(
-                    ((food.caloriesPer100g ?: 0.0) * scale).toInt(),
-                    (food.proteinPer100g ?: 0.0) * scale,
-                    (food.fatPer100g ?: 0.0) * scale,
-                    (food.fiberPer100g ?: 0.0) * scale,
-                    "${food.description} (${gramsLabel}g)"
-                )
+                onConfirm(gramsDietEntry(food, g))
             }
             .padding(vertical = 15.dp),
         horizontalArrangement = Arrangement.Center

@@ -124,14 +124,15 @@ suspend fun fetchProgressPhotos(): List<ProgressPhotoRow> {
         .decodeList<ProgressPhotoRow>()
 }
 
-suspend fun uploadProgressPhoto(bytes: ByteArray, fileExtension: String) {
+/** Uploads the file, records it, and returns the stored row. */
+suspend fun uploadProgressPhoto(bytes: ByteArray, fileExtension: String): ProgressPhotoRow {
     val userId = supabase.auth.currentUserOrNull()?.id ?: error("Not logged in")
     val path = "$userId/${Clock.System.now().toEpochMilliseconds()}.$fileExtension"
     supabase.storage.from("progress-photos").upload(path, bytes)
     try {
-        supabase.postgrest.from("progress_photos").insert(
+        return supabase.postgrest.from("progress_photos").insert(
             ProgressPhotoInsert(user_id = userId, storage_path = path, date = logDateForNow())
-        )
+        ) { select() }.decodeSingle<ProgressPhotoRow>()
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
@@ -149,13 +150,38 @@ suspend fun uploadProgressPhoto(bytes: ByteArray, fileExtension: String) {
     }
 }
 
-suspend fun getPhotoUrl(storagePath: String): String {
-    return supabase.storage.from("progress-photos").createSignedUrl(storagePath, 1.hours)
+/** How long a signed photo URL stays valid. */
+val PhotoUrlLifetime = 1.hours
+
+/**
+ * Signed URLs for many photos in one request, keyed by storage path. The
+ * screen used to sign each photo with its own request, one after another.
+ * A path the server can't sign (its file is gone) is left out rather than
+ * failing the whole batch.
+ */
+suspend fun getPhotoUrls(storagePaths: Collection<String>): Map<String, String> {
+    if (storagePaths.isEmpty()) return emptyMap()
+    return supabase.storage.from("progress-photos")
+        .createSignedUrls(PhotoUrlLifetime, storagePaths)
+        .filter { it.error == null }
+        .associate { it.path to it.signedURL }
 }
 
+/**
+ * Removes the row first, then the file. The other order left a row pointing at
+ * a deleted file whenever the second step failed, which showed as a broken
+ * tile. A leftover file is invisible to the app, so a failed file delete is
+ * not reported.
+ */
 suspend fun deleteProgressPhoto(photoId: String, storagePath: String) {
-    supabase.storage.from("progress-photos").delete(storagePath)
     supabase.postgrest.from("progress_photos").delete { filter { eq("id", photoId) } }
+    try {
+        supabase.storage.from("progress-photos").delete(storagePath)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        // Orphaned file: costs storage, but nothing the user can see or fix.
+    }
 }
 
 suspend fun updateFeedVisibility(visible: Boolean) {
