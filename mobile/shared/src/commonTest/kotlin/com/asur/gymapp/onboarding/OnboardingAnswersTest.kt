@@ -7,6 +7,7 @@ import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -22,7 +23,8 @@ class OnboardingAnswersTest {
     @Test
     fun startsAt25() {
         assertEquals(2001, base.dobYear)
-        assertEquals(LocalDate(2001, 1, 1), base.dateOfBirth)
+        // Mid-June, so both date wheels open with options above and below.
+        assertEquals(LocalDate(2001, 6, 15), base.dateOfBirth)
     }
 
     @Test
@@ -52,7 +54,8 @@ class OnboardingAnswersTest {
     @Test
     fun dayIsKeptInRange() {
         assertEquals(1, base.withDobDay(0).dobDay)
-        assertEquals(31, base.withDobDay(40).dobDay)
+        assertEquals(31, base.withDobMonth(0).withDobDay(40).dobDay)
+        assertEquals(30, base.withDobDay(40).dobDay, "June has 30 days")
     }
 
     @Test
@@ -85,5 +88,15 @@ class OnboardingAnswersTest {
         assertEquals(2016, years.first())
         assertEquals(1926, years.last())
         assertEquals(91, years.size)
+    }
+
+    @Test
+    fun targetsNeedEveryChoice() {
+        val today = LocalDate(2026, 12, 20)
+        assertNull(base.estimatedTargets(today))
+        val done = base.copy(gender = "male", activityLevel = ActivityLevel.MODERATE, goal = Goal.MAINTAIN)
+        val t = done.estimatedTargets(today)
+        assertNotNull(t)
+        assertEquals(t.maintenanceCalories, t.targetCalories, "maintain keeps maintenance calories")
     }
 }

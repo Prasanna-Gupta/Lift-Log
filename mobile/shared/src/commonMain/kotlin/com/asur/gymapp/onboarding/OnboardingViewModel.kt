@@ -22,6 +22,8 @@ data class OnboardingUiState(
     val error: String? = null,
     /** Set once the details are saved. The screen reports it, then calls [OnboardingViewModel.onCompletionHandled]. */
     val completed: Boolean = false,
+    /** Set when a review row sent the user back; Continue then returns to the review. */
+    val editingFromReview: Boolean = false,
 )
 
 /**
@@ -53,13 +55,21 @@ class OnboardingViewModel(
 
     fun onNext() {
         _uiState.update { state ->
-            val next = state.step.next()
-            if (next != null && state.answers.canLeave(state.step)) state.copy(step = next) else state
+            val next = if (state.editingFromReview) OnboardingStep.REVIEW else state.step.next()
+            if (next != null && state.answers.canLeave(state.step)) state.copy(step = next, editingFromReview = false) else state
         }
     }
 
+    /**
+     * Jumps back to an earlier step from the review screen. Only backwards:
+     * later steps may still need an answer.
+     */
+    fun goTo(step: OnboardingStep) {
+        _uiState.update { state -> if (step.ordinal < state.step.ordinal) state.copy(step = step, error = null, editingFromReview = true) else state }
+    }
+
     fun onBack() {
-        _uiState.update { state -> state.step.previous()?.let { state.copy(step = it, error = null) } ?: state }
+        _uiState.update { state -> state.step.previous()?.let { state.copy(step = it, error = null, editingFromReview = false) } ?: state }
     }
 
     fun onFinish() {

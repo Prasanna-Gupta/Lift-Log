@@ -11,6 +11,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -26,7 +29,11 @@ fun RulerPicker(
     height: Dp = 90.dp,
     majorTickHeight: Dp = 36.dp,
     minorTickHeight: Dp = 18.dp,
-    showLabels: Boolean = true
+    showLabels: Boolean = true,
+    /** Which values get a number under them. Defaults to every major tick. */
+    labelStep: Int = majorStep,
+    /** The number shown under a labelled tick, e.g. tenths shown as kilos. */
+    labelFor: (Int) -> String = { "$it" },
 ) {
     val values = remember(range) { range.toList() }
     val listState = rememberLazyListState()
@@ -64,6 +71,7 @@ fun RulerPicker(
         ) {
             itemsIndexed(values) { _, v ->
                 val isMajor = v % majorStep == 0
+                val isLabelled = v % labelStep == 0
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Bottom,
@@ -73,13 +81,21 @@ fun RulerPicker(
                         modifier = Modifier
                             .width(2.dp)
                             .height(if (isMajor) majorTickHeight else minorTickHeight)
-                            .background(MaterialTheme.colorScheme.onSurfaceVariant)
+                            .clip(RoundedCornerShape(1.dp))
+                            .background(if (isMajor) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.outline)
                     )
                     if (showLabels) {
-                        Spacer(Modifier.height(4.dp))
+                        Spacer(Modifier.height(6.dp))
+                        // Wider than the tick slot and centred on it, on one line.
+                        // In the 12dp slot, "160" used to wrap to "16" over "0".
                         Text(
-                            text = if (isMajor) "$v" else "",
-                            style = MaterialTheme.typography.labelSmall
+                            text = if (isLabelled) labelFor(v) else "",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = AppColors.TextTertiary,
+                            maxLines = 1,
+                            softWrap = false,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.requiredWidth(48.dp)
                         )
                     }
                 }
@@ -89,6 +105,7 @@ fun RulerPicker(
         Box(
             modifier = Modifier
                 .align(Alignment.TopCenter)
+                .clip(RoundedCornerShape(2.dp))
                 .width(3.dp)
                 .height(majorTickHeight + 4.dp)
                 .background(MaterialTheme.colorScheme.primary)

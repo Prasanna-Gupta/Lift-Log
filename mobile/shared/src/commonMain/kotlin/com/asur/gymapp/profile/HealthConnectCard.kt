@@ -1,8 +1,10 @@
 package com.asur.gymapp.profile
 
 import com.asur.gymapp.ui.AppColors
+import com.asur.gymapp.ui.Spacing
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -38,41 +40,44 @@ fun HealthConnectCard() {
 
     LaunchedEffect(Unit) { refreshState() }
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    val shape = RoundedCornerShape(18.dp)
+    Column(
+        modifier = Modifier.fillMaxWidth()
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, AppColors.Divider, shape)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
-                modifier = Modifier.size(34.dp).clip(CircleShape).background(AppColors.AccentContainer),
+                modifier = Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(AppColors.AccentContainer),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    if (state == HealthConnectState.CONNECTED) Icons.Filled.Check else Icons.Filled.FavoriteBorder,
+                    Icons.Filled.FavoriteBorder,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(16.dp)
+                    modifier = Modifier.size(20.dp)
                 )
             }
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text("Health Connect", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                Text("Health Connect", style = MaterialTheme.typography.titleSmall)
                 Spacer(Modifier.height(2.dp))
                 Text(
                     when (state) {
                         HealthConnectState.CHECKING -> "Checking..."
                         HealthConnectState.NOT_INSTALLED -> "Not installed"
                         HealthConnectState.NOT_CONNECTED -> syncMessage ?: "Tap to connect"
-                        HealthConnectState.CONNECTED -> syncMessage ?: "Connected — syncs on app open"
+                        HealthConnectState.CONNECTED -> syncMessage ?: "Syncs steps and cardio when you open the app. Tap Connected to sync now."
                     },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (syncing) MaterialTheme.colorScheme.primary else AppColors.TextTertiary
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (syncing) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+            Spacer(Modifier.width(Spacing.sm))
             when (state) {
                 HealthConnectState.CHECKING -> {
                     CircularProgressIndicator(
@@ -92,11 +97,14 @@ fun HealthConnectCard() {
                     }
                 }
                 HealthConnectState.CONNECTED -> {
-                    Icon(
-                        Icons.Filled.Check,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp).clickable(enabled = !syncing) {
+                    Text(
+                        "Connected",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = AppColors.OnAccentContainer,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
+                            .clickable(enabled = !syncing) {
                             scope.launch {
                                 syncing = true
                                 syncMessage = "Syncing..."
@@ -110,6 +118,7 @@ fun HealthConnectCard() {
                                 }
                             }
                         }
+                            .padding(horizontal = Spacing.sm, vertical = Spacing.xs)
                     )
                 }
                 HealthConnectState.NOT_CONNECTED -> {

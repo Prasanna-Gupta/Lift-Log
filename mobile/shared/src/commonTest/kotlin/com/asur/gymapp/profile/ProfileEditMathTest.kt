@@ -59,4 +59,22 @@ class ProfileEditMathTest {
         assertFalse(PrivacySetting.CARDIO.isOn(changed))
         assertEquals(profile.copy(feed_visible_cardio = false), changed, "nothing else changes")
     }
+
+    @Test
+    fun initialsTakeFirstAndLastWord() {
+        assertEquals("PG", initialsFor("Prasanna Gupta"))
+        assertEquals("AB", initialsFor("  ana maria  bell "))
+        assertEquals("P", initialsFor("prasanna"))
+        assertEquals("?", initialsFor(null))
+        assertEquals("?", initialsFor("   "))
+    }
+
+    @Test
+    fun everyActivityAndGoalHasShortLabels() {
+        ActivityLevel.entries.forEach {
+            assertTrue(it.title().isNotBlank())
+            assertTrue(it.detail().isNotBlank())
+        }
+        assertEquals(listOf("Cut", "Maintain", "Bulk"), Goal.entries.map { it.shortName() })
+    }
 }

@@ -9,6 +9,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 
@@ -19,7 +23,9 @@ fun <T> WheelPicker(
     onSelectedIndexChange: (Int) -> Unit,
     itemLabel: (T) -> String,
     modifier: Modifier = Modifier,
-    visibleItemCount: Int = 5
+    visibleItemCount: Int = 5,
+    /** Draw the selection band. Turn off when several wheels share one band. */
+    showBand: Boolean = true,
 ) {
     val itemHeight = 44.dp
     val density = LocalDensity.current
@@ -47,6 +53,14 @@ fun <T> WheelPicker(
     }
 
     Box(modifier = modifier.height(itemHeight * visibleItemCount), contentAlignment = Alignment.Center) {
+        // The selection band sits behind the list (it used to be two divider lines).
+        if (showBand) {
+            Box(
+                modifier = Modifier.fillMaxWidth().height(itemHeight)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(AppColors.AccentContainer)
+            )
+        }
         LazyColumn(
             state = listState,
             flingBehavior = flingBehavior,
@@ -54,6 +68,8 @@ fun <T> WheelPicker(
             modifier = Modifier.fillMaxWidth()
         ) {
             itemsIndexed(items) { index, item ->
+                // Rows fade with distance from the selection, like a drum.
+                val distance = kotlin.math.abs(index - selectedIndex)
                 Box(
                     modifier = Modifier.height(itemHeight).fillMaxWidth(),
                     contentAlignment = Alignment.Center
@@ -63,12 +79,17 @@ fun <T> WheelPicker(
                         style = if (index == selectedIndex) MaterialTheme.typography.headlineSmall
                         else MaterialTheme.typography.bodyLarge,
                         color = if (index == selectedIndex) MaterialTheme.colorScheme.onSurface
-                        else MaterialTheme.colorScheme.onSurfaceVariant
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.alpha(
+                            when (distance) {
+                                0 -> 1f
+                                1 -> 0.6f
+                                else -> 0.3f
+                            }
+                        )
                     )
                 }
             }
         }
-        HorizontalDivider(modifier = Modifier.align(Alignment.Center).offset(y = -itemHeight / 2))
-        HorizontalDivider(modifier = Modifier.align(Alignment.Center).offset(y = itemHeight / 2))
     }
 }
