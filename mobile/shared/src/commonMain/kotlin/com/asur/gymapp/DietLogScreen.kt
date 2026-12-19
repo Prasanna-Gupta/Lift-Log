@@ -42,8 +42,8 @@ fun DietLogScreen(
 
     if (showFoodSearch) {
         FoodSearchScreen(
-            onFoodSelected = { calories, proteinG, fatG, fiberG, label ->
-                viewModel.onFoodSelected(NewDietEntry(calories, proteinG, fatG, fiberG, label))
+            onFoodSelected = { entry ->
+                viewModel.onFoodSelected(entry)
                 showFoodSearch = false
             },
             onBack = { showFoodSearch = false }
