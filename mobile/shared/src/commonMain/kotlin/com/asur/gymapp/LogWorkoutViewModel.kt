@@ -75,7 +75,8 @@ class LogWorkoutViewModel(
     },
     private val fetchTemplateList: suspend () -> TemplatesState.Loaded = { loadTemplatesWithCounts() },
     private val fetchTemplateExercisesFor: suspend (String) -> List<Exercise> = { fetchTemplateExercises(it) },
-    private val save: suspend (String, List<ExerciseBlock>) -> SaveWorkoutResult = { title, blocks -> saveWorkout(title, blocks) },
+    private val save: suspend (title: String, blocks: List<ExerciseBlock>, date: String, replacing: String?) -> SaveWorkoutResult =
+        { title, blocks, date, replacing -> saveWorkout(title, blocks, date, replacing) },
 ) : ViewModel() {
 
     private val _uiState: MutableStateFlow<LogWorkoutUiState>
@@ -228,7 +229,7 @@ class LogWorkoutViewModel(
         if (state.saving) return
         val date = today()
         if (isAlreadySaved(state.savedWorkouts[draftId], draft, date)) {
-            _uiState.update { it.copy(statusMessage = "Already saved. Change a set to log it again.") }
+            _uiState.update { it.copy(statusMessage = "Already saved") }
             return
         }
         if (setsToSave(draft.blocks).isEmpty()) {
@@ -238,20 +239,30 @@ class LogWorkoutViewModel(
             return
         }
         _uiState.update { it.copy(saving = true, statusMessage = null, today = date) }
-        // What this save writes, captured now: edits made while it's in
-        // flight aren't part of it, so they still count as unsaved.
-        val writing = savedWorkoutOf(draft, date)
+        val replacing = workoutToReplace(state.savedWorkouts[draftId], date)
         viewModelScope.launch {
             try {
-                val result = save(draft.title, draft.blocks)
-                val message = if (result.templateUpdated) "Saved!" else "Saved! (couldn't update the template)"
+                val result = save(draft.title, draft.blocks, date, replacing)
+                // Recorded as it was sent: edits made while the save was in
+                // flight aren't part of it, so they still count as unsaved.
+                val saved = savedWorkoutOf(draft, date, result.workoutId)
+                val message = when {
+                    !result.templateUpdated -> "Saved! (couldn't update the template)"
+                    replacing != null -> "Updated!"
+                    else -> "Saved!"
+                }
                 _uiState.update {
-                    it.copy(saving = false, statusMessage = message, savedWorkouts = it.savedWorkouts + (draftId to writing))
+                    it.copy(saving = false, statusMessage = message, savedWorkouts = it.savedWorkouts + (draftId to saved))
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _uiState.update { it.copy(saving = false, statusMessage = "Error: ${e.message}") }
+                val message = if (e.message.orEmpty().contains("workouts_user_date_title_unique")) {
+                    "You already logged a workout called \"${draft.title.trim()}\" today. Pick another name."
+                } else {
+                    "Error: ${e.message}"
+                }
+                _uiState.update { it.copy(saving = false, statusMessage = message) }
             }
         }
     }

@@ -16,7 +16,7 @@ A gym consistency + accountability app for a fixed friend group of 3. Built arou
 kinezen/
 ├── backend/                  Fastify API — auth-gated routes, nudge checks, USDA proxy
 ├── supabase/
-│   ├── migrations/           0001 baseline … 0006, applied in order
+│   ├── migrations/           0001 baseline … 0007, applied in order
 │   └── tests/                SQL suites run against a throwaway Postgres
 ├── scripts/
 │   ├── test_db.sh            Build a database from migrations, run every suite

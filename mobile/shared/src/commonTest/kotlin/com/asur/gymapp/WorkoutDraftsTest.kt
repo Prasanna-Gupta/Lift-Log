@@ -4,6 +4,7 @@ import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -82,18 +83,27 @@ class WorkoutDraftsTest {
         WorkoutDraft(id = "d", title = title, blocks = blocks.toList(), lastEditedDate = "2026-12-19")
 
     @Test
-    fun savingTheSameSetsAgainIsBlocked() {
-        val saved = savedWorkoutOf(draft("Push", block(bench, "60" to "10")), "2026-12-19")
+    fun savingTheSameWorkoutAgainHasNothingToDo() {
+        val saved = savedWorkoutOf(draft("Push", block(bench, "60" to "10")), "2026-12-19", "w1")
         assertTrue(isAlreadySaved(saved, draft("Push", block(bench, "60" to "10")), "2026-12-19"))
-        // A blank row or a new name doesn't change what would be written.
-        assertTrue(isAlreadySaved(saved, draft("Chest day", block(bench, "60" to "10", "" to "")), "2026-12-19"))
+        // A blank row doesn't change what would be written.
+        assertTrue(isAlreadySaved(saved, draft("Push", block(bench, "60" to "10", "" to "")), "2026-12-19"))
     }
 
     @Test
-    fun changedSetsOrANewDayCanBeSaved() {
-        val saved = savedWorkoutOf(draft("Push", block(bench, "60" to "10")), "2026-12-19")
+    fun changedSetsANewNameOrANewDayCanBeSaved() {
+        val saved = savedWorkoutOf(draft("Push", block(bench, "60" to "10")), "2026-12-19", "w1")
         assertFalse(isAlreadySaved(saved, draft("Push", block(bench, "60" to "10", "65" to "8")), "2026-12-19"))
+        assertFalse(isAlreadySaved(saved, draft("Chest day", block(bench, "60" to "10")), "2026-12-19"))
         assertFalse(isAlreadySaved(saved, draft("Push", block(bench, "60" to "10")), "2026-12-20"))
         assertFalse(isAlreadySaved(null, draft("Push", block(bench, "60" to "10")), "2026-12-19"))
+    }
+
+    @Test
+    fun aResaveTheSameDayUpdatesTheLoggedWorkout() {
+        val saved = savedWorkoutOf(draft("Push", block(bench, "60" to "10")), "2026-12-19", "w1")
+        assertEquals("w1", workoutToReplace(saved, "2026-12-19"))
+        assertNull(workoutToReplace(saved, "2026-12-20"))
+        assertNull(workoutToReplace(null, "2026-12-19"))
     }
 }
