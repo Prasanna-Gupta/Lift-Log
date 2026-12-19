@@ -201,7 +201,8 @@ class LogWorkoutViewModel(
     }
 
     fun addBlankDay() {
-        setDrafts(_uiState.value.drafts + WorkoutDraft(id = newDraftId(), title = "New workout", lastEditedDate = today()))
+        // New days go to the top of the list, where you'll look for them.
+        setDrafts(listOf(WorkoutDraft(id = newDraftId(), title = "New workout", lastEditedDate = today())) + _uiState.value.drafts)
         closeNewDay()
     }
 
@@ -213,12 +214,14 @@ class LogWorkoutViewModel(
             try {
                 val exercises = fetchTemplateExercisesFor(template.id)
                 setDrafts(
-                    _uiState.value.drafts + WorkoutDraft(
-                        id = newDraftId(),
-                        title = template.name,
-                        blocks = exercises.map { ExerciseBlock(it) },
-                        lastEditedDate = today(),
-                    )
+                    listOf(
+                        WorkoutDraft(
+                            id = newDraftId(),
+                            title = template.name,
+                            blocks = exercises.map { ExerciseBlock(it) },
+                            lastEditedDate = today(),
+                        )
+                    ) + _uiState.value.drafts
                 )
                 closeNewDay()
             } catch (e: CancellationException) {

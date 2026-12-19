@@ -1,5 +1,9 @@
 package com.asur.gymapp.workout
 
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.foundation.Image
+import com.asur.gymapp.ui.rememberMuscleIconPainters
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -734,6 +738,8 @@ private fun ExercisePickerScreen(
                     (equipmentFilter == null || ex.equipment_type == equipmentFilter)
         }
     }
+    val musclePainter = rememberMuscleIconPainters()
+    val rowTitleStyle = MaterialTheme.typography.titleSmall.copy(fontSize = MaterialTheme.typography.bodyMedium.fontSize)
     // A, B, C… sections; digits and symbols go under "#".
     val sections = remember(filtered) {
         filtered.groupBy { ex -> ex.name.firstOrNull()?.uppercaseChar()?.takeIf { it.isLetter() } ?: '#' }
@@ -812,7 +818,7 @@ private fun ExercisePickerScreen(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = Spacing.screen, end = Spacing.screen, top = Spacing.sm, bottom = Spacing.xxl)
             ) {
-                item(key = "count") {
+                item(key = "count", contentType = "count") {
                     Text(
                         if (filtered.size == 1) "1 RESULT" else "${filtered.size} RESULTS",
                         style = MaterialTheme.typography.labelSmall,
@@ -820,7 +826,7 @@ private fun ExercisePickerScreen(
                     )
                 }
                 sections.forEach { (letter, group) ->
-                    stickyHeader(key = "h-$letter") {
+                    stickyHeader(key = "h-$letter", contentType = "header") {
                         Text(
                             letter.toString(),
                             style = MaterialTheme.typography.labelMedium,
@@ -830,9 +836,11 @@ private fun ExercisePickerScreen(
                                 .padding(start = 2.dp, top = Spacing.md, bottom = 6.dp)
                         )
                     }
-                    itemsIndexed(group, key = { _, e -> e.id }) { index, exercise ->
+                    itemsIndexed(group, key = { _, e -> e.id }, contentType = { _, _ -> "exercise" }) { index, exercise ->
                         PickerRow(
                             exercise = exercise,
+                            painter = musclePainter(exercise.muscle_group),
+                            titleStyle = rowTitleStyle,
                             added = exercise.id in alreadySelected,
                             first = index == 0,
                             last = index == group.lastIndex,
@@ -866,7 +874,15 @@ private fun ExercisePickerScreen(
 
 /** One exercise in the picker. Rows of a letter section join into one card. */
 @Composable
-private fun PickerRow(exercise: Exercise, added: Boolean, first: Boolean, last: Boolean, onSelect: () -> Unit) {
+private fun PickerRow(
+    exercise: Exercise,
+    painter: Painter,
+    titleStyle: TextStyle,
+    added: Boolean,
+    first: Boolean,
+    last: Boolean,
+    onSelect: () -> Unit,
+) {
     val r = Radius.card
     val shape = RoundedCornerShape(
         topStart = if (first) r else 0.dp, topEnd = if (first) r else 0.dp,
@@ -883,10 +899,15 @@ private fun PickerRow(exercise: Exercise, added: Boolean, first: Boolean, last: 
                 .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            MuscleTile(exercise.muscle_group)
+            Box(
+                modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(AppColors.AccentContainer),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(painter = painter, contentDescription = null, modifier = Modifier.size(26.dp))
+            }
             Spacer(Modifier.width(Spacing.md))
             Column(modifier = Modifier.weight(1f)) {
-                Text(exercise.name, style = MaterialTheme.typography.titleSmall.copy(fontSize = MaterialTheme.typography.bodyMedium.fontSize), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(exercise.name, style = titleStyle, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (details.isNotEmpty()) Text(details, style = MaterialTheme.typography.bodySmall, maxLines = 1)
             }
             Spacer(Modifier.width(Spacing.sm))

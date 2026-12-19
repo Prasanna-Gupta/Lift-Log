@@ -2,7 +2,9 @@ package com.asur.gymapp.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.painter.Painter
 import org.jetbrains.compose.resources.painterResource
 import liftlog.shared.generated.resources.Res
 import liftlog.shared.generated.resources.abdominals
@@ -58,4 +60,24 @@ fun MuscleGroupIcon(muscleGroup: String?, modifier: Modifier = Modifier) {
         contentDescription = muscleGroup,
         modifier = modifier
     )
+}
+
+private val allMuscleDrawables: List<DrawableResource> = listOf(
+    Res.drawable.abdominals, Res.drawable.abductors, Res.drawable.adductors, Res.drawable.biceps,
+    Res.drawable.calves, Res.drawable.chest, Res.drawable.forearms, Res.drawable.glutes,
+    Res.drawable.hamstrings, Res.drawable.lats, Res.drawable.lower_back, Res.drawable.middle_back,
+    Res.drawable.neck, Res.drawable.quadriceps, Res.drawable.shoulders, Res.drawable.traps,
+    Res.drawable.triceps, Res.drawable.default_body,
+)
+
+/**
+ * One shared painter per muscle drawing, for long lists. Each MuscleGroupIcon
+ * makes its own painter, so scrolling 800+ exercises loaded and drew a
+ * many-path vector for every row that came on screen. A shared painter is
+ * loaded once and keeps its drawn bitmap between rows of the same size.
+ */
+@Composable
+fun rememberMuscleIconPainters(): (String?) -> Painter {
+    val painters = allMuscleDrawables.associateWith { painterResource(it) }
+    return remember(painters) { { group -> painters.getValue(drawableFor(group)) } }
 }
