@@ -3,6 +3,8 @@ package com.asur.gymapp
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 /**
  * Drafts hold a workout in progress, so a mistake here loses someone's sets
@@ -74,5 +76,24 @@ class WorkoutDraftsTest {
     fun defaultTitleIsTheWeekday() {
         assertEquals("Saturday", defaultTitleFor(LocalDate(2026, 12, 19)))
         assertEquals("Monday", defaultTitleFor(LocalDate(2026, 12, 14)))
+    }
+
+    private fun draft(title: String, vararg blocks: ExerciseBlock) =
+        WorkoutDraft(id = "d", title = title, blocks = blocks.toList(), lastEditedDate = "2026-12-19")
+
+    @Test
+    fun savingTheSameSetsAgainIsBlocked() {
+        val saved = savedWorkoutOf(draft("Push", block(bench, "60" to "10")), "2026-12-19")
+        assertTrue(isAlreadySaved(saved, draft("Push", block(bench, "60" to "10")), "2026-12-19"))
+        // A blank row or a new name doesn't change what would be written.
+        assertTrue(isAlreadySaved(saved, draft("Chest day", block(bench, "60" to "10", "" to "")), "2026-12-19"))
+    }
+
+    @Test
+    fun changedSetsOrANewDayCanBeSaved() {
+        val saved = savedWorkoutOf(draft("Push", block(bench, "60" to "10")), "2026-12-19")
+        assertFalse(isAlreadySaved(saved, draft("Push", block(bench, "60" to "10", "65" to "8")), "2026-12-19"))
+        assertFalse(isAlreadySaved(saved, draft("Push", block(bench, "60" to "10")), "2026-12-20"))
+        assertFalse(isAlreadySaved(null, draft("Push", block(bench, "60" to "10")), "2026-12-19"))
     }
 }

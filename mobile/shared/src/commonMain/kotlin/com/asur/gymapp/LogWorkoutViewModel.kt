@@ -36,6 +36,8 @@ data class LogWorkoutUiState(
     val exercises: List<Exercise> = emptyList(),
     val exercisesError: String? = null,
     val saving: Boolean = false,
+    /** The last successful save of each draft, by draft id. */
+    val savedWorkouts: Map<String, SavedWorkout> = emptyMap(),
     val statusMessage: String? = null,
     val lastLoggedDates: Map<String, String> = emptyMap(),
     val todayStatus: TodayLogStatus = TodayLogStatus(false, 0),
@@ -46,6 +48,8 @@ data class LogWorkoutUiState(
     val today: String,
 ) {
     fun draft(id: String): WorkoutDraft? = drafts.find { it.id == id }
+
+    fun isSaved(draft: WorkoutDraft): Boolean = isAlreadySaved(savedWorkouts[draft.id], draft, today)
 }
 
 /**
@@ -222,23 +226,33 @@ class LogWorkoutViewModel(
         val state = _uiState.value
         val draft = state.draft(draftId) ?: return
         if (state.saving) return
+        val date = today()
+        if (isAlreadySaved(state.savedWorkouts[draftId], draft, date)) {
+            _uiState.update { it.copy(statusMessage = "Already saved. Change a set to log it again.") }
+            return
+        }
         if (setsToSave(draft.blocks).isEmpty()) {
             // Saving with every row blank wrote a workout with no sets: an
             // empty day card that the streak and stats then had to ignore.
             _uiState.update { it.copy(statusMessage = "Add weight and reps to at least one set first") }
             return
         }
-        _uiState.update { it.copy(saving = true, statusMessage = null) }
+        _uiState.update { it.copy(saving = true, statusMessage = null, today = date) }
+        // What this save writes, captured now: edits made while it's in
+        // flight aren't part of it, so they still count as unsaved.
+        val writing = savedWorkoutOf(draft, date)
         viewModelScope.launch {
-            val message = try {
+            try {
                 val result = save(draft.title, draft.blocks)
-                if (result.templateUpdated) "Saved!" else "Saved! (couldn't update the template)"
+                val message = if (result.templateUpdated) "Saved!" else "Saved! (couldn't update the template)"
+                _uiState.update {
+                    it.copy(saving = false, statusMessage = message, savedWorkouts = it.savedWorkouts + (draftId to writing))
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                "Error: ${e.message}"
+                _uiState.update { it.copy(saving = false, statusMessage = "Error: ${e.message}") }
             }
-            _uiState.update { it.copy(saving = false, statusMessage = message) }
         }
     }
 }

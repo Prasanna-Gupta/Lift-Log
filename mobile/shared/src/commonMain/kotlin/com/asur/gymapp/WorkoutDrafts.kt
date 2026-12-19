@@ -26,6 +26,24 @@ fun setsToSave(blocks: List<ExerciseBlock>): List<SetToSave> = blocks.flatMap { 
         .mapIndexed { index, (weight, reps) -> SetToSave(block.exercise.id, index + 1, weight, reps) }
 }
 
+/**
+ * What a successful save wrote: the log date and the sets. The title is left
+ * out on purpose, since renaming a workout that's already saved would still
+ * log the same sets a second time.
+ */
+data class SavedWorkout(val date: String, val sets: List<SetToSave>)
+
+fun savedWorkoutOf(draft: WorkoutDraft, date: String): SavedWorkout = SavedWorkout(date, setsToSave(draft.blocks))
+
+/**
+ * True when saving [draft] on [date] would write exactly what was already
+ * saved. Tapping Save again after "Saved!" used to log a duplicate workout,
+ * which doubled that day's volume in Progress and the leaderboard. Changing a
+ * set, or a new log date, makes it saveable again.
+ */
+fun isAlreadySaved(saved: SavedWorkout?, draft: WorkoutDraft, date: String): Boolean =
+    saved != null && saved == savedWorkoutOf(draft, date)
+
 fun defaultTitleFor(date: LocalDate): String = when (date.dayOfWeek) {
     DayOfWeek.MONDAY -> "Monday"
     DayOfWeek.TUESDAY -> "Tuesday"

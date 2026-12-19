@@ -97,6 +97,7 @@ fun LogWorkoutScreen(
                 onAddExercise = { viewModel.openPicker(screen.draftId) },
                 onBack = viewModel::backToSummary,
                 saving = state.saving,
+                alreadySaved = state.isSaved(draft),
                 statusMessage = state.statusMessage,
                 onSave = { viewModel.onSave(screen.draftId) }
             )
@@ -424,6 +425,7 @@ private fun WorkoutBuilderScreen(
     onAddExercise: () -> Unit,
     onBack: () -> Unit,
     saving: Boolean,
+    alreadySaved: Boolean,
     statusMessage: String?,
     onSave: () -> Unit
 ) {
@@ -456,14 +458,18 @@ private fun WorkoutBuilderScreen(
             Box(
                 modifier = Modifier.clip(RoundedCornerShape(10.dp))
                     .background(MaterialTheme.colorScheme.surface)
-                    .clickable(enabled = blocks.isNotEmpty() && !saving, onClick = onSave)
+                    .clickable(enabled = blocks.isNotEmpty() && !saving && !alreadySaved, onClick = onSave)
                     .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
                 Text(
-                    if (saving) "Saving" else "Save",
+                    when {
+                        saving -> "Saving"
+                        alreadySaved -> "Saved"
+                        else -> "Save"
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Medium,
-                    color = if (blocks.isNotEmpty() && !saving) MaterialTheme.colorScheme.primary else AppColors.TextTertiary
+                    color = if (blocks.isNotEmpty() && !saving && !alreadySaved) MaterialTheme.colorScheme.primary else AppColors.TextTertiary
                 )
             }
         }
