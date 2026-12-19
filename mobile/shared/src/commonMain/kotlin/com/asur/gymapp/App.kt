@@ -20,47 +20,56 @@ fun App() {
     KineZenTheme { 
         val sessionStatus by supabase.auth.sessionStatus.collectAsState()
         val status = sessionStatus
+        val userStores = rememberUserScopedStores()
 
         if (status is SessionStatus.Authenticated) {
-            var profile by remember { mutableStateOf<UserProfileRow?>(null) }
-            var loading by remember { mutableStateOf(true) }
-            var loadError by remember { mutableStateOf<String?>(null) }
-            var attempt by remember { mutableStateOf(0) }
+            val userId = status.session.user?.id ?: ""
+            UserScopedViewModels(userId = userId, holder = userStores) {
+                var profile by remember { mutableStateOf<UserProfileRow?>(null) }
+                var loading by remember { mutableStateOf(true) }
+                var loadError by remember { mutableStateOf<String?>(null) }
+                var attempt by remember { mutableStateOf(0) }
 
-            // Re-runs when the session refreshes, too. It deliberately doesn't
-            // reset `loading` here: that would blank the screen and throw away
-            // AppShell's state on every token refresh.
-            LaunchedEffect(status, attempt) {
-                try {
-                    profile = fetchUserProfile()
-                    loadError = null
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    // This was uncaught, so starting the app offline crashed it
-                    // before any screen appeared. A failed refresh after the
-                    // profile has loaded keeps the app as it is.
-                    if (profile == null) loadError = e.message ?: "Check your connection and try again."
+                // Re-runs when the session refreshes, too. It deliberately doesn't
+                // reset `loading` here: that would blank the screen and throw away
+                // AppShell's state on every token refresh.
+                LaunchedEffect(status, attempt) {
+                    try {
+                        profile = fetchUserProfile()
+                        loadError = null
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        // This was uncaught, so starting the app offline crashed it
+                        // before any screen appeared. A failed refresh after the
+                        // profile has loaded keeps the app as it is.
+                        if (profile == null) loadError = e.message ?: "Check your connection and try again."
+                        loading = false
+                        return@LaunchedEffect
+                    }
                     loading = false
-                    return@LaunchedEffect
+                    registerFcmToken()
+                    if (hasHealthConnectPermissions()) {
+                        syncHealthConnectData()
+                    }
                 }
-                loading = false
-                registerFcmToken()
-                if (hasHealthConnectPermissions()) {
-                    syncHealthConnectData()
-                }
-            }
 
-            val error = loadError
-            when {
-                loading -> {}
-                error != null -> StartupError(message = error, onRetry = { loading = true; attempt++ })
-                profile?.onboarding_completed == true -> AppShell()
-                else -> OnboardingScreen(onComplete = {
-                    profile = profile?.copy(onboarding_completed = true)
-                })
+                val error = loadError
+                when {
+                    loading -> {}
+                    error != null -> StartupError(message = error, onRetry = { loading = true; attempt++ })
+                    profile?.onboarding_completed == true -> AppShell()
+                    else -> OnboardingScreen(onComplete = {
+                        profile = profile?.copy(onboarding_completed = true)
+                    })
+                }
             }
         } else {
+            // Signed out: the previous user's screens must not come back. A
+            // failed token refresh isn't a sign-out, so it keeps them.
+            if (status is SessionStatus.NotAuthenticated) {
+                LaunchedEffect(Unit) { userStores.clearAll() }
+            }
             LoginScreen(onLoggedIn = { })
         }
     }
