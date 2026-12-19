@@ -26,23 +26,25 @@ fun setsToSave(blocks: List<ExerciseBlock>): List<SetToSave> = blocks.flatMap { 
         .mapIndexed { index, (weight, reps) -> SetToSave(block.exercise.id, index + 1, weight, reps) }
 }
 
-/**
- * What a successful save wrote: the log date and the sets. The title is left
- * out on purpose, since renaming a workout that's already saved would still
- * log the same sets a second time.
- */
-data class SavedWorkout(val date: String, val sets: List<SetToSave>)
+/** What a successful save wrote, and the workout it went to. */
+data class SavedWorkout(val workoutId: String, val date: String, val title: String, val sets: List<SetToSave>)
 
-fun savedWorkoutOf(draft: WorkoutDraft, date: String): SavedWorkout = SavedWorkout(date, setsToSave(draft.blocks))
+fun savedWorkoutOf(draft: WorkoutDraft, date: String, workoutId: String): SavedWorkout =
+    SavedWorkout(workoutId, date, draft.title, setsToSave(draft.blocks))
 
 /**
  * True when saving [draft] on [date] would write exactly what was already
- * saved. Tapping Save again after "Saved!" used to log a duplicate workout,
- * which doubled that day's volume in Progress and the leaderboard. Changing a
- * set, or a new log date, makes it saveable again.
+ * saved, so Save has nothing to do. Blank rows don't count as a change.
  */
 fun isAlreadySaved(saved: SavedWorkout?, draft: WorkoutDraft, date: String): Boolean =
-    saved != null && saved == savedWorkoutOf(draft, date)
+    saved != null && saved.date == date && saved.title == draft.title && saved.sets == setsToSave(draft.blocks)
+
+/**
+ * The workout a save should update instead of adding a new one: the one this
+ * draft logged earlier on the same log date. Without it, renaming a draft
+ * after saving it logged the day twice. A new day starts a new workout.
+ */
+fun workoutToReplace(saved: SavedWorkout?, date: String): String? = saved?.takeIf { it.date == date }?.workoutId
 
 fun defaultTitleFor(date: LocalDate): String = when (date.dayOfWeek) {
     DayOfWeek.MONDAY -> "Monday"

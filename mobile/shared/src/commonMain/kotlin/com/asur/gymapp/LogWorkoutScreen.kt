@@ -899,11 +899,19 @@ private fun FilterOptionChip(label: String, active: Boolean, onClick: () -> Unit
 data class SaveResult(val newStreak: Int, val wasComeback: Boolean)
 
 /** The workout is saved first and atomically; refreshing the reusable template is a second, best-effort step. */
-data class SaveWorkoutResult(val templateUpdated: Boolean)
+data class SaveWorkoutResult(val workoutId: String, val templateUpdated: Boolean)
 
-suspend fun saveWorkout(title: String, blocks: List<ExerciseBlock>): SaveWorkoutResult {
-    val logDate = logDateForNow()
-
+/**
+ * Saves the workout on [logDate]. With [replacingWorkoutId] (the workout this
+ * draft already logged that day) it updates that one in place, title included,
+ * instead of adding another (supabase/migrations/0007).
+ */
+suspend fun saveWorkout(
+    title: String,
+    blocks: List<ExerciseBlock>,
+    logDate: String,
+    replacingWorkoutId: String?,
+): SaveWorkoutResult {
     val setsJson = buildJsonArray {
         setsToSave(blocks).forEach { set ->
             addJsonObject {
@@ -916,15 +924,16 @@ suspend fun saveWorkout(title: String, blocks: List<ExerciseBlock>): SaveWorkout
     }
 
     val workout = supabase.postgrest.rpc(
-        "save_workout_with_sets",
+        "update_workout_with_sets",
         buildJsonObject {
+            put("p_workout_id", replacingWorkoutId)
             put("p_title", title)
             put("p_date", logDate)
             put("p_sets", setsJson)
         }
     ).decodeAs<WorkoutRow>()
 
-    if (blocks.isEmpty()) return SaveWorkoutResult(templateUpdated = true)
+    if (blocks.isEmpty()) return SaveWorkoutResult(workout.id, templateUpdated = true)
 
     // One atomic RPC (supabase/migrations/0002): the template can never be left half-written.
     val templateUpdated = try {
@@ -941,5 +950,5 @@ suspend fun saveWorkout(title: String, blocks: List<ExerciseBlock>): SaveWorkout
     } catch (e: Exception) {
         false
     }
-    return SaveWorkoutResult(templateUpdated)
+    return SaveWorkoutResult(workout.id, templateUpdated)
 }
