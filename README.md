@@ -26,7 +26,9 @@ kinezen/
 │   ├── shared/               KMP shared code — all UI, data layer, business logic
 │   │   └── src/
 │   │       ├── commonMain/
-│   │       │   ├── kotlin/com/asur/gymapp/     Screens, repos, models
+│   │       │   ├── kotlin/com/asur/gymapp/     App entry and shell, plus one package per feature:
+│   │       │   │     core/ (Supabase client, models, dates), ui/ (theme, pickers), auth/, onboarding/,
+│   │       │   │     feed/, workout/, diet/, progress/, profile/, notifications/
 │   │       │   └── composeResources/drawable/  Muscle-group vector drawables + logo
 │   │       ├── commonTest/   Unit tests for targets, 1RM, dates
 │   │       ├── androidMain/  expect/actual Android implementations

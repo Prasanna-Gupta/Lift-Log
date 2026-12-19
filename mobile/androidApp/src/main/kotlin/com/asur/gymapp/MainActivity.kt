@@ -1,5 +1,12 @@
 package com.asur.gymapp
 
+import com.asur.gymapp.core.appContext
+import com.asur.gymapp.core.supabase
+import com.asur.gymapp.profile.HEALTH_PERMISSIONS
+import com.asur.gymapp.profile.launchHealthConnectPermissionRequest
+import com.asur.gymapp.profile.pendingHealthConnectPermissionResult
+import com.asur.gymapp.profile.scheduleHealthConnectBackgroundSync
+
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
