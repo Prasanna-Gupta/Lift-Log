@@ -3,6 +3,8 @@ package com.asur.gymapp
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.number
@@ -30,7 +32,9 @@ data class ProgressSummary(
     val weeklyVolumeThisMonth: List<Pair<LocalDate, Double>>,
     val monthlyVolumeAllTime: List<Pair<LocalDate, Double>>,
     val prsSetThisWeek: Int,
-    val weightHistory: List<Pair<LocalDate, Double>>
+    val weightHistory: List<Pair<LocalDate, Double>>,
+    /** The log date the summary was computed for, so the screen's charts agree with it. */
+    val today: LocalDate,
 )
 
 private val emptySummary = ProgressSummary(
@@ -45,7 +49,8 @@ private val emptySummary = ProgressSummary(
     weeklyVolumeThisMonth = emptyList(),
     monthlyVolumeAllTime = emptyList(),
     prsSetThisWeek = 0,
-    weightHistory = emptyList()
+    weightHistory = emptyList(),
+    today = LocalDate(1970, 1, 1),
 )
 
 // Epley formula — standard, simple estimated 1RM calculation
@@ -62,30 +67,47 @@ internal fun startOfWeek(day: LocalDate): LocalDate =
 internal fun startOfMonth(day: LocalDate): LocalDate =
     LocalDate(day.year, day.month.number, 1)
 
-suspend fun fetchProgressSummary(): ProgressSummary {
-    val userId = supabase.auth.currentUserOrNull()?.id ?: return emptySummary
-    val weightHistory = fetchWeightHistory()
+suspend fun fetchProgressSummary(today: LocalDate = LocalDate.parse(logDateForNow())): ProgressSummary {
+    val userId = supabase.auth.currentUserOrNull()?.id ?: return emptySummary.copy(today = today)
+    return coroutineScope {
+        // Independent of the workouts, so fetched alongside them rather than first.
+        val weightHistory = async { fetchWeightHistory() }
 
-    val workouts = supabase.postgrest.from("logged_workouts")
-        .select { filter { eq("user_id", userId) } }
-        .decodeList<WorkoutRow>()
-    if (workouts.isEmpty()) return emptySummary.copy(weightHistory = weightHistory)
+        val workouts = supabase.postgrest.from("logged_workouts")
+            .select { filter { eq("user_id", userId) } }
+            .decodeList<WorkoutRow>()
+
+        // Chunked so the request URL can't overflow as workout history grows.
+        val sets = workouts.map { it.id }.chunked(40).flatMap { batch ->
+            supabase.postgrest.from("workout_sets")
+                .select(Columns.raw("*, exercises(name)")) {
+                    filter { isIn("workout_id", batch) }
+                }
+                .decodeList<SetWithExercise>()
+        }
+
+        summarizeProgress(workouts, sets, weightHistory.await(), today)
+    }
+}
+
+/**
+ * Everything the progress screen shows, computed from raw rows. Pure: the
+ * network calls live in [fetchProgressSummary], so this can be tested with
+ * hand-built workouts and a fixed [today].
+ */
+fun summarizeProgress(
+    workouts: List<WorkoutRow>,
+    sets: List<SetWithExercise>,
+    weightHistory: List<Pair<LocalDate, Double>>,
+    today: LocalDate,
+): ProgressSummary {
+    if (workouts.isEmpty()) return emptySummary.copy(weightHistory = weightHistory, today = today)
 
     val workoutDateById = workouts.mapNotNull { w ->
         runCatching { LocalDate.parse(w.date) }.getOrNull()?.let { w.id to it }
     }.toMap()
 
-    // Chunked so the request URL can't overflow as workout history grows.
-    val sets = workouts.map { it.id }.chunked(40).flatMap { batch ->
-        supabase.postgrest.from("workout_sets")
-            .select(Columns.raw("*, exercises(name)")) {
-                filter { isIn("workout_id", batch) }
-            }
-            .decodeList<SetWithExercise>()
-    }
-
-    // Inherits the 4 AM day-boundary rule from logDateForNow().
-    val today = LocalDate.parse(logDateForNow())
+    // [today] carries the 4 AM day-boundary rule from logDateForNow().
     val weekStart = startOfWeek(today)
     val lastWeekStart = weekStart.minus(DatePeriod(days = 7))
     val monthStart = startOfMonth(today)
@@ -169,7 +191,8 @@ suspend fun fetchProgressSummary(): ProgressSummary {
         weeklyVolumeThisMonth = weeklyVolumeThisMonth,
         monthlyVolumeAllTime = monthlyVolumeAllTime,
         prsSetThisWeek = prs.count { it.achievedOn != null && it.achievedOn >= weekStart },
-        weightHistory = weightHistory
+        weightHistory = weightHistory,
+        today = today,
     )
 }
 
