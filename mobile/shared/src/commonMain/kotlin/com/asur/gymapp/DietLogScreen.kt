@@ -13,6 +13,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -20,134 +21,56 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.jan.supabase.auth.auth
-import io.github.jan.supabase.postgrest.postgrest
-import kotlinx.coroutines.launch
-import kotlinx.datetime.LocalDate
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 
 @Composable
-fun DietLogScreen(onNestedChange: (Boolean) -> Unit = {}) {
-    val scope = rememberCoroutineScope()
-    var entries by remember { mutableStateOf<List<DietLogRow>>(emptyList()) }
-    var targets by remember { mutableStateOf<NutritionTargets?>(null) }
-    var targetsError by remember { mutableStateOf<String?>(null) }
-    var showFoodSearch by remember { mutableStateOf(false) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
+fun DietLogScreen(
+    onNestedChange: (Boolean) -> Unit = {},
+    // An initializer is required in common code; see NotificationsScreen.
+    viewModel: DietLogViewModel = viewModel { DietLogViewModel() },
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    // Saveable, so rotating while searching stays on the search screen.
+    var showFoodSearch by rememberSaveable { mutableStateOf(false) }
     var entryPendingDelete by remember { mutableStateOf<DietLogRow?>(null) }
-    var caloriesBurned by remember { mutableStateOf(0) }
 
     LaunchedEffect(showFoodSearch) { onNestedChange(showFoodSearch) }
-
-    suspend fun refreshEntries() {
-        val userId = supabase.auth.currentUserOrNull()?.id ?: return
-        entries = supabase.postgrest.from("diet_logs")
-            .select {
-                filter {
-                    eq("user_id", userId)
-                    eq("date", logDateForNow())
-                }
-                order("date", io.github.jan.supabase.postgrest.query.Order.DESCENDING)
-            }
-            .decodeList<DietLogRow>()
-    }
-
-    suspend fun refreshCaloriesBurned() {
-        val userId = supabase.auth.currentUserOrNull()?.id ?: return
-        try {
-            caloriesBurned = supabase.postgrest.rpc(
-                "get_today_calories_burned",
-                buildJsonObject {
-                    put("p_user_id", userId)
-                    put("p_date", logDateForNow())
-                }
-            ).decodeAs<Int>()
-        } catch (e: Exception) {
-            caloriesBurned = 0
-        }
-    }
-
-    suspend fun loadTargets() {
-        val profile = fetchUserProfile()
-        val weightKg = fetchLatestWeightKg()
-        if (profile == null || weightKg == null || profile.height_cm == null ||
-            profile.date_of_birth == null || profile.gender == null ||
-            profile.activity_level == null || profile.goal == null) {
-            targetsError = "Complete your profile to see targets."
-            return
-        }
-        try {
-            val dob = LocalDate.parse(profile.date_of_birth)
-            val age = ageFromDob(dob)
-            val activityLevel = ActivityLevel.valueOf(profile.activity_level)
-            val goal = Goal.valueOf(profile.goal)
-            targets = calculateTargets(
-                weightKg = weightKg,
-                heightCm = profile.height_cm,
-                age = age,
-                isMale = profile.gender == "male",
-                activityLevel = activityLevel,
-                goal = goal
-            )
-            targetsError = null
-        } catch (e: Exception) {
-            targetsError = "Could not calculate targets: ${e.message}"
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        refreshEntries()
-        loadTargets()
-        refreshCaloriesBurned()
-    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onResumed() }
 
     if (showFoodSearch) {
         FoodSearchScreen(
             onFoodSelected = { calories, proteinG, fatG, fiberG, label ->
-                scope.launch {
-                    errorMessage = null
-                    try {
-                        val userId = supabase.auth.currentUserOrNull()?.id ?: error("Not logged in")
-                        supabase.postgrest.from("diet_logs").insert(
-                            DietLogInsert(
-                                user_id = userId,
-                                date = logDateForNow(),
-                                calories = calories,
-                                protein_g = proteinG,
-                                fat_g = fatG,
-                                fiber_g = fiberG,
-                                meal_label = label
-                            )
-                        )
-                        refreshEntries()
-                        showFoodSearch = false
-                    } catch (e: Exception) {
-                        errorMessage = "Couldn't save that entry. ${e.message}"
-                        showFoodSearch = false
-                    }
-                }
+                viewModel.onFoodSelected(NewDietEntry(calories, proteinG, fatG, fiberG, label))
+                showFoodSearch = false
             },
             onBack = { showFoodSearch = false }
         )
         return
     }
 
-    val totalCalories = entries.sumOf { it.calories }
-    val totalProtein = entries.sumOf { it.protein_g }
-    val totalFat = entries.sumOf { it.fat_g ?: 0.0 }
-    val totalFiber = entries.sumOf { it.fiber_g ?: 0.0 }
+    val entriesState = state.entries
+    val entries = state.loadedEntries
+    val totals = state.totals
+    val caloriesBurned = state.caloriesBurned
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         Spacer(Modifier.height(4.dp))
         Text(
-            "Today, ${formatDayMonth(logDateForNow())}",
+            "Today, ${formatDayMonth(state.date)}",
             style = MaterialTheme.typography.titleLarge.copy(fontSize = 19.sp),
             fontWeight = FontWeight.Medium
         )
         Spacer(Modifier.height(3.dp))
         Text(
-            if (entries.isEmpty()) "Nothing logged yet" else "${entries.size} entries logged",
+            when {
+                entriesState !is DietEntriesState.Loaded -> ""
+                entries.isEmpty() -> "Nothing logged yet"
+                entries.size == 1 -> "1 entry logged"
+                else -> "${entries.size} entries logged"
+            },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -159,7 +82,7 @@ fun DietLogScreen(onNestedChange: (Boolean) -> Unit = {}) {
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
         ) {
             Column(modifier = Modifier.padding(18.dp)) {
-                val t = targets
+                val t = (state.targets as? DietTargets.Ready)?.targets
                 if (t != null) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -176,27 +99,27 @@ fun DietLogScreen(onNestedChange: (Boolean) -> Unit = {}) {
                         }
                     }
                     Spacer(Modifier.height(16.dp))
-                    NutrientRow("Calories", totalCalories.toDouble(), (t.targetCalories + caloriesBurned).toDouble(), "")
+                    NutrientRow("Calories", totals.calories.toDouble(), (t.targetCalories + caloriesBurned).toDouble(), "")
                     Spacer(Modifier.height(14.dp))
-                    NutrientRow("Protein", totalProtein, t.targetProteinG.toDouble(), "g")
+                    NutrientRow("Protein", totals.proteinG, t.targetProteinG.toDouble(), "g")
                     Spacer(Modifier.height(14.dp))
-                    NutrientRow("Fat", totalFat, t.targetFatG.toDouble(), "g")
+                    NutrientRow("Fat", totals.fatG, t.targetFatG.toDouble(), "g")
                     Spacer(Modifier.height(14.dp))
-                    NutrientRow("Fiber", totalFiber, t.targetFiberG.toDouble(), "g")
+                    NutrientRow("Fiber", totals.fiberG, t.targetFiberG.toDouble(), "g")
                 } else {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("$totalCalories", style = MaterialTheme.typography.displayLarge.copy(fontSize = 32.sp), fontWeight = FontWeight.Medium)
+                            Text("${totals.calories}", style = MaterialTheme.typography.displayLarge.copy(fontSize = 32.sp), fontWeight = FontWeight.Medium)
                             Text("calories today", style = MaterialTheme.typography.bodySmall, color = AppColors.TextTertiary)
                         }
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("${totalProtein.toInt()}g", style = MaterialTheme.typography.displayLarge.copy(fontSize = 32.sp), fontWeight = FontWeight.Medium)
+                            Text("${totals.proteinG.toInt()}g", style = MaterialTheme.typography.displayLarge.copy(fontSize = 32.sp), fontWeight = FontWeight.Medium)
                             Text("protein today", style = MaterialTheme.typography.bodySmall, color = AppColors.TextTertiary)
                         }
                     }
-                    targetsError?.let {
+                    (state.targets as? DietTargets.Unavailable)?.let {
                         Spacer(Modifier.height(10.dp))
-                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                        Text(it.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                     }
                 }
             }
@@ -222,7 +145,7 @@ fun DietLogScreen(onNestedChange: (Boolean) -> Unit = {}) {
             Text("Search food", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
         }
 
-        errorMessage?.let {
+        state.actionError?.let {
             Spacer(Modifier.height(10.dp))
             Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
@@ -234,7 +157,26 @@ fun DietLogScreen(onNestedChange: (Boolean) -> Unit = {}) {
         }
 
         Box(modifier = Modifier.weight(1f)) {
-            if (entries.isNotEmpty()) {
+            if (entriesState is DietEntriesState.Loading) {
+                Box(modifier = Modifier.fillMaxWidth().padding(top = 40.dp), contentAlignment = Alignment.TopCenter) {
+                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                }
+            } else if (entriesState is DietEntriesState.Failed) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(top = 40.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text("Couldn't load today's entries", style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp), fontWeight = FontWeight.Medium)
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        entriesState.message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    TextButton(onClick = viewModel::retry) { Text("Try again", color = MaterialTheme.colorScheme.primary) }
+                }
+            } else if (entries.isNotEmpty()) {
                 LazyColumn(
                     modifier = Modifier.fillMaxWidth()
                         .clip(RoundedCornerShape(14.dp))
@@ -315,10 +257,7 @@ fun DietLogScreen(onNestedChange: (Boolean) -> Unit = {}) {
             confirmButton = {
                 TextButton(onClick = {
                     entryPendingDelete = null
-                    scope.launch {
-                        supabase.postgrest.from("diet_logs").delete { filter { eq("id", entry.id) } }
-                        refreshEntries()
-                    }
+                    viewModel.onDeleteConfirmed(entry)
                 }) { Text("Delete", color = AppColors.Destructive) }
             },
             dismissButton = {
