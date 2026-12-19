@@ -39,6 +39,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.asur.gymapp.core.FeedItem
+import com.asur.gymapp.core.currentLocalHour
+import com.asur.gymapp.core.headerDateLabel
 import com.asur.gymapp.core.UserProfileRow
 import com.asur.gymapp.ui.AppColors
 import com.asur.gymapp.ui.KzCard
@@ -47,17 +49,12 @@ import com.asur.gymapp.ui.PrimaryButton
 import com.asur.gymapp.ui.Radius
 import com.asur.gymapp.ui.Spacing
 import com.asur.gymapp.ui.rememberShareText
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 
 // ---------------------------------------------------------------------------
 // Header
-
-private val weekdays = listOf("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY")
-private val months = listOf("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC")
 
 /** "Good morning" before noon, "Good afternoon" until 5 PM, then "Good evening". */
 fun greetingFor(hour: Int): String = when {
@@ -66,12 +63,10 @@ fun greetingFor(hour: Int): String = when {
     else -> "Good evening"
 }
 
-@OptIn(ExperimentalTime::class)
 @Composable
 internal fun HomeHeader(firstName: String?, showInvite: Boolean, onInvite: () -> Unit) {
-    val now = remember { Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()) }
-    val dateLabel = "${weekdays[now.date.dayOfWeek.ordinal]}, ${now.date.day} ${months[now.date.month.ordinal]}"
-    val greeting = greetingFor(now.hour) + (firstName?.let { ", $it" } ?: "")
+    val dateLabel = remember { headerDateLabel() }
+    val greeting = remember(firstName) { greetingFor(currentLocalHour()) + (firstName?.let { ", $it" } ?: "") }
 
     Row(
         modifier = Modifier.fillMaxWidth().padding(start = Spacing.screen, end = Spacing.screen, top = Spacing.xl),

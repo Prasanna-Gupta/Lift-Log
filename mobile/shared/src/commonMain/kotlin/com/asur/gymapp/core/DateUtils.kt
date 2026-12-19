@@ -41,3 +41,13 @@ fun ageFromDob(dob: LocalDate, today: LocalDate = nowLocal().date): Int {
     }
     return age
 }
+
+private val headerWeekdays = listOf("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY")
+private val headerMonths = listOf("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC")
+
+/** The small date line above page titles, e.g. "SATURDAY, 19 DEC". */
+fun headerDateLabel(now: LocalDateTime = nowLocal()): String =
+    "${headerWeekdays[now.date.dayOfWeek.ordinal]}, ${now.date.day} ${headerMonths[now.date.month.ordinal]}"
+
+/** The current local hour, for greetings. */
+fun currentLocalHour(): Int = nowLocal().hour

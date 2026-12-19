@@ -1,5 +1,27 @@
 package com.asur.gymapp.workout
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.foundation.ExperimentalFoundationApi
+import com.asur.gymapp.ui.Spacing
+import com.asur.gymapp.ui.SectionLabel
+import com.asur.gymapp.ui.Radius
+import com.asur.gymapp.ui.PrimaryButton
+import com.asur.gymapp.ui.MessageState
+import com.asur.gymapp.ui.LoadingState
+import com.asur.gymapp.ui.KzCard
+import com.asur.gymapp.core.headerDateLabel
+import com.asur.gymapp.core.formatThousands
 import com.asur.gymapp.core.Exercise
 import com.asur.gymapp.core.WorkoutRow
 import com.asur.gymapp.core.formatDayMonth
@@ -125,40 +147,42 @@ fun LogWorkoutScreen(
                 }
             }
 
+            val dateLabel = remember { headerDateLabel() }
+            // Most recent logged template, for "Last workout: Upper, Oct 5".
+            val lastWorkout = remember(lastLoggedDates) { lastLoggedDates.maxByOrNull { it.value } }
+
             // The whole page scrolls as one list, so the header never clips the
             // first card and the last item clears the floating nav bar.
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
-                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = NavBarClearance)
+                contentPadding = PaddingValues(start = Spacing.screen, end = Spacing.screen, top = 6.dp, bottom = NavBarClearance)
             ) {
                 item(key = "header") {
                     Column {
-                        Text(
-                            "Today, ${formatDayMonth(state.today)}",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.SemiBold
+                        Text(dateLabel, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.height(Spacing.xs))
+                        Text("Ready to train?", style = MaterialTheme.typography.headlineSmall)
+                        Spacer(Modifier.height(Spacing.md))
+                        TodayHeroCard(
+                            loggedToday = todayStatus.hasLoggedToday,
+                            exerciseCount = todayStatus.exerciseCount,
+                            lastWorkout = lastWorkout?.let { "${it.key}, ${formatDayMonth(it.value)}" },
+                            onStart = viewModel::openNewDay
                         )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            if (todayStatus.hasLoggedToday) "${todayStatus.exerciseCount} exercises logged"
-                            else "Nothing logged yet",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(Modifier.height(16.dp))
-
                         loadError?.let {
-                            Text(it, color = MaterialTheme.colorScheme.error)
+                            Spacer(Modifier.height(Spacing.md))
+                            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                             TextButton(onClick = viewModel::loadExercises) { Text("Try again", color = MaterialTheme.colorScheme.primary) }
-                            Spacer(Modifier.height(10.dp))
                         }
-
-                        Text(
-                            "YOUR TEMPLATES",
-                            style = MaterialTheme.typography.labelSmall,
-                            modifier = Modifier.padding(start = 2.dp)
-                        )
+                        Spacer(Modifier.height(Spacing.md))
+                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("YOUR TEMPLATES", style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f).padding(start = 2.dp))
+                            Text(
+                                if (drafts.size == 1) "1 saved" else "${drafts.size} saved",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
                     }
                 }
                 items(drafts, key = { it.id }) { draft ->
@@ -169,27 +193,6 @@ fun LogWorkoutScreen(
                         onOpen = { viewModel.openDraft(draft.id) },
                         onRemove = { viewModel.removeDraft(draft.id) }
                     )
-                }
-                item(key = "new-day") {
-                    Row(
-                        modifier = Modifier.fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .border(1.dp, AppColors.Divider, RoundedCornerShape(16.dp))
-                            .clickable(onClick = viewModel::openNewDay)
-                            .heightIn(min = 52.dp)
-                            .padding(vertical = 14.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            Icons.Filled.Add,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text("New day", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
                 }
             }
             val templatesState = state.templates
@@ -207,75 +210,57 @@ fun LogWorkoutScreen(
                             .clip(RoundedCornerShape(2.dp)).background(AppColors.Divider)
                     ) }
                 ) {
-                    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-                        Spacer(Modifier.height(4.dp))
-                        Text("New day", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
-                        Spacer(Modifier.height(3.dp))
+                    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.screen).padding(top = Spacing.md, bottom = Spacing.xxxl)) {
+                        Text("Start a workout", style = MaterialTheme.typography.titleMedium)
+                        Spacer(Modifier.height(Spacing.xs))
                         Text(
-                            "Start blank or reuse a template",
-                            style = MaterialTheme.typography.bodySmall,
+                            "Begin from scratch or reuse a template.",
+                            style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Spacer(Modifier.height(18.dp))
+                        Spacer(Modifier.height(Spacing.lg))
 
                         Row(
-                            modifier = Modifier.fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant)
-                                .clickable(onClick = viewModel::addBlankDay)
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            modifier = Modifier.fillMaxWidth().height(56.dp)
+                                .clip(RoundedCornerShape(Radius.card))
+                                .dashedOutline(MaterialTheme.colorScheme.outline, Radius.card)
+                                .clickable(onClick = viewModel::addBlankDay),
+                            horizontalArrangement = Arrangement.Center,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Box(
-                                modifier = Modifier.size(34.dp).clip(CircleShape)
-                                    .background(AppColors.AccentContainer),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(Icons.Filled.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
-                            }
-                            Spacer(Modifier.width(12.dp))
-                            Text("Blank workout", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                            Icon(Icons.Filled.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(Spacing.sm))
+                            Text("Blank workout", style = MaterialTheme.typography.labelLarge)
                         }
 
                         if (templatesState is TemplatesState.Failed) {
-                            Spacer(Modifier.height(16.dp))
+                            Spacer(Modifier.height(Spacing.lg))
                             Text(templatesState.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                         }
                         if (loadingTemplates) {
-                            Spacer(Modifier.height(20.dp))
-                            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
-                            }
-                            Spacer(Modifier.height(20.dp))
+                            LoadingState()
                         } else if (templates.isNotEmpty()) {
-                            Spacer(Modifier.height(20.dp))
-                            Text(
-                                "FROM A TEMPLATE",
-                                style = MaterialTheme.typography.labelSmall,
-                                modifier = Modifier.padding(start = 2.dp, bottom = 8.dp)
-                            )
+                            Spacer(Modifier.height(Spacing.xl))
+                            SectionLabel("From a template")
                             Column(
                                 modifier = Modifier.fillMaxWidth()
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(MaterialTheme.colorScheme.surface)
-                                    .border(1.dp, AppColors.Divider, RoundedCornerShape(14.dp))
+                                    .clip(RoundedCornerShape(Radius.card))
+                                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                                    .border(1.dp, AppColors.Divider, RoundedCornerShape(Radius.card))
                             ) {
-                                templates.forEachIndexed { index, template ->
+                                templates.forEach { template ->
+                                    val count = templateCounts[template.id] ?: 0
                                     Row(
                                         modifier = Modifier.fillMaxWidth()
                                             .clickable { viewModel.addFromTemplate(template) }
-                                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                                            .padding(horizontal = 14.dp, vertical = Spacing.md),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
+                                        IconTile(Icons.Filled.FitnessCenter, size = 36.dp)
+                                        Spacer(Modifier.width(Spacing.md))
                                         Column(modifier = Modifier.weight(1f)) {
-                                            Text(template.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                                            Spacer(Modifier.height(2.dp))
-                                            val count = templateCounts[template.id] ?: 0
-                                            Text(
-                                                if (count == 1) "1 exercise" else "$count exercises",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = AppColors.TextTertiary
-                                            )
+                                            Text(template.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text(if (count == 1) "1 exercise" else "$count exercises", style = MaterialTheme.typography.bodySmall)
                                         }
                                         Icon(
                                             Icons.AutoMirrored.Filled.KeyboardArrowRight,
@@ -284,22 +269,112 @@ fun LogWorkoutScreen(
                                             modifier = Modifier.size(18.dp)
                                         )
                                     }
-                                    if (index < templates.lastIndex) HorizontalDivider(color = AppColors.Divider)
                                 }
                             }
                         }
-
-                        Spacer(Modifier.height(20.dp))
-                        Box(
-                            modifier = Modifier.fillMaxWidth().clickable(onClick = viewModel::closeNewDay).padding(vertical = 8.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text("Cancel", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Spacer(Modifier.height(24.dp))
                     }
                 }
             }
+        }
+    }
+}
+
+/** "Ready to train?" card: today's status and the one button that starts a workout. */
+@Composable
+private fun TodayHeroCard(loggedToday: Boolean, exerciseCount: Int, lastWorkout: String?, onStart: () -> Unit) {
+    val shape = RoundedCornerShape(20.dp)
+    Column(
+        modifier = Modifier.fillMaxWidth()
+            .clip(shape)
+            .background(AppColors.AccentContainerDim)
+            .border(1.dp, AppColors.AccentContainer, shape)
+            .padding(Spacing.lg)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    if (loggedToday) Icons.Filled.Check else Icons.Filled.FitnessCenter,
+                    contentDescription = null,
+                    tint = AppColors.OnAccent,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            Spacer(Modifier.width(Spacing.md))
+            Column {
+                Text(
+                    if (loggedToday) (if (exerciseCount == 1) "1 exercise logged today" else "$exerciseCount exercises logged today")
+                    else "Nothing logged today",
+                    style = MaterialTheme.typography.titleSmall
+                )
+                Text(
+                    when {
+                        loggedToday -> "Nice work. Add another session if you trained twice."
+                        lastWorkout != null -> "Last workout: $lastWorkout"
+                        else -> "Your first workout starts here."
+                    },
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        PrimaryButton(
+            text = if (loggedToday) "Start another workout" else "Start a workout",
+            onClick = onStart
+        )
+    }
+}
+
+/** Accent-tinted rounded square holding an icon, used at the start of rows. */
+@Composable
+private fun IconTile(icon: ImageVector, size: Dp = 40.dp) {
+    Box(
+        modifier = Modifier.size(size).clip(RoundedCornerShape(12.dp)).background(AppColors.AccentContainer),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(size * 0.45f))
+    }
+}
+
+/** Muscle drawing in an accent-tinted rounded square. */
+@Composable
+private fun MuscleTile(muscleGroup: String?, size: Dp = 40.dp) {
+    Box(
+        modifier = Modifier.size(size).clip(RoundedCornerShape(12.dp)).background(AppColors.AccentContainer),
+        contentAlignment = Alignment.Center
+    ) {
+        MuscleGroupIcon(muscleGroup = muscleGroup, modifier = Modifier.size(size * 0.65f))
+    }
+}
+
+/** A dashed rounded outline. */
+private fun Modifier.dashedOutline(color: Color, cornerRadius: Dp): Modifier = drawBehind {
+    drawRoundRect(
+        color = color,
+        style = Stroke(width = 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))),
+        cornerRadius = CornerRadius(cornerRadius.toPx())
+    )
+}
+
+/** "⋯" button that opens a small menu with one destructive action. */
+@Composable
+private fun OverflowMenu(actionLabel: String, onAction: () -> Unit, contentDescription: String = "More options") {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }, modifier = Modifier.offset(x = 12.dp, y = (-10).dp)) {
+            Icon(Icons.Filled.MoreHoriz, contentDescription = contentDescription, tint = AppColors.TextTertiary)
+        }
+        DropdownMenu(
+            expanded = open,
+            onDismissRequest = { open = false },
+            containerColor = MaterialTheme.colorScheme.surfaceVariant
+        ) {
+            DropdownMenuItem(
+                text = { Text(actionLabel, color = AppColors.Destructive) },
+                onClick = { open = false; onAction() }
+            )
         }
     }
 }
@@ -315,127 +390,52 @@ private fun DayCard(
     val muscleGroups = remember(draft.blocks) {
         draft.blocks.mapNotNull { it.exercise.muscle_group }.distinct()
     }
+    val count = draft.blocks.size
+    val subtitle = when {
+        count == 0 -> "No exercises yet"
+        lastLoggedDate != null -> "${if (count == 1) "1 exercise" else "$count exercises"} · last done ${formatDayMonth(lastLoggedDate)}"
+        else -> "${if (count == 1) "1 exercise" else "$count exercises"} · never logged"
+    }
 
-    Column(
-        modifier = Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surface)
-            .clickable(onClick = onOpen)
-            .padding(16.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Top
-        ) {
+    KzCard(onClick = onOpen, contentPadding = 14.dp) {
+        Row(verticalAlignment = Alignment.Top) {
+            IconTile(Icons.Filled.FitnessCenter)
+            Spacer(Modifier.width(Spacing.md))
             Column(modifier = Modifier.weight(1f)) {
-                Text(draft.title, style = MaterialTheme.typography.titleSmall)
-                if (muscleGroups.isNotEmpty()) {
-                    Spacer(Modifier.height(6.dp))
-                    OverflowChipRow(
-                        items = muscleGroups,
-                        spacing = 5.dp,
-                        chip = { group ->
-                            Box(
-                                modifier = Modifier.clip(RoundedCornerShape(5.dp))
-                                    .background(AppColors.AccentContainer)
-                                    .padding(horizontal = 7.dp, vertical = 2.dp)
-                            ) {
-                                Text(
-                                    group,
-                                    style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp),
-                                    color = MaterialTheme.colorScheme.primary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        },
-                        overflowChip = { hidden ->
-                            Box(
-                                modifier = Modifier.clip(RoundedCornerShape(5.dp))
-                                    .background(AppColors.AccentContainerDim)
-                                    .padding(horizontal = 7.dp, vertical = 2.dp)
-                            ) {
-                                Text(
-                                    "+$hidden",
-                                    style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp),
-                                    color = AppColors.TextTertiary,
-                                    maxLines = 1
-                                )
-                            }
-                        }
-                    )
-                }
+                Text(draft.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(3.dp))
+                Text(subtitle, style = MaterialTheme.typography.bodySmall)
             }
             if (showRemove) {
-                Icon(
-                    Icons.Filled.Close,
-                    contentDescription = "Remove day",
-                    tint = AppColors.TextTertiary,
-                    // 40dp tap area around a 16dp glyph, pulled into the card's corner.
-                    modifier = Modifier.offset(x = 12.dp, y = (-12).dp)
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .clickable(onClick = onRemove)
-                        .padding(12.dp)
-                )
-            } else {
-                Icon(
-                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = AppColors.TextTertiary,
-                    modifier = Modifier.size(18.dp)
-                )
+                OverflowMenu(actionLabel = "Delete template", onAction = onRemove, contentDescription = "Options for ${draft.title}")
             }
         }
-
-        Spacer(Modifier.height(4.dp))
-        Text(
-            when {
-                draft.blocks.isEmpty() -> "No exercises yet"
-                lastLoggedDate != null -> "last done ${formatDayMonth(lastLoggedDate)}"
-                else -> "never logged"
-            },
-            style = MaterialTheme.typography.bodySmall,
-            color = AppColors.TextTertiary
-        )
-
-        if (draft.blocks.isNotEmpty()) {
-            Spacer(Modifier.height(10.dp))
+        if (muscleGroups.isNotEmpty()) {
+            Spacer(Modifier.height(Spacing.md))
             OverflowChipRow(
-                items = draft.blocks,
-                modifier = Modifier.fillMaxWidth(),
-                chip = { block ->
-                    Box(
-                        modifier = Modifier.clip(RoundedCornerShape(8.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
-                            .padding(horizontal = 10.dp, vertical = 6.dp)
-                    ) {
-                        Text(
-                            block.exercise.name,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                },
-                overflowChip = { hidden ->
-                    Box(
-                        modifier = Modifier.clip(RoundedCornerShape(8.dp))
-                            .border(1.dp, AppColors.Divider, RoundedCornerShape(8.dp))
-                            .padding(horizontal = 10.dp, vertical = 6.dp)
-                    ) {
-                        Text(
-                            "+$hidden",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1
-                        )
-                    }
-                }
+                items = muscleGroups,
+                spacing = 6.dp,
+                chip = { group -> MuscleTag(group) },
+                overflowChip = { hidden -> MuscleTag("+$hidden", dim = true) }
             )
         }
+    }
+}
+
+@Composable
+private fun MuscleTag(text: String, dim: Boolean = false) {
+    Box(
+        modifier = Modifier.clip(RoundedCornerShape(6.dp))
+            .background(if (dim) AppColors.AccentContainerDim else AppColors.AccentContainer)
+            .padding(horizontal = Spacing.sm, vertical = 3.dp)
+    ) {
+        Text(
+            text,
+            style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 0.sp),
+            color = if (dim) AppColors.TextTertiary else AppColors.OnAccentContainer,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
@@ -453,48 +453,39 @@ private fun WorkoutBuilderScreen(
     statusMessage: String?,
     onSave: () -> Unit
 ) {
-    Column(modifier = Modifier.fillMaxSize()) {
+    val totalSets = blocks.sumOf { it.sets.size }
+    val filled = remember(blocks) { setsToSave(blocks) }
+    val volume = filled.sumOf { it.weight * it.reps }
+
+    // imePadding keeps the bottom bar above the keyboard while typing sets.
+    Column(modifier = Modifier.fillMaxSize().imePadding()) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 4.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = Spacing.xs, end = Spacing.screen, top = Spacing.md),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = "Back",
-                modifier = Modifier.size(22.dp).clickable(onClick = onBack)
-            )
-            Spacer(Modifier.width(14.dp))
-
-            BasicTextField(
-                value = title,
-                onValueChange = onTitleChange,
-                singleLine = true,
-                textStyle = MaterialTheme.typography.titleLarge.copy(
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface
-                ),
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                modifier = Modifier.weight(1f)
-            )
-
-            Spacer(Modifier.width(10.dp))
-            Box(
-                modifier = Modifier.clip(RoundedCornerShape(10.dp))
-                    .background(MaterialTheme.colorScheme.surface)
-                    .clickable(enabled = blocks.isNotEmpty() && !saving && !alreadySaved, onClick = onSave)
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
-            ) {
-                Text(
-                    when {
-                        saving -> "Saving"
-                        alreadySaved -> "Saved"
-                        else -> "Save"
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.Medium,
-                    color = if (blocks.isNotEmpty() && !saving && !alreadySaved) MaterialTheme.colorScheme.primary else AppColors.TextTertiary
-                )
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
             }
+            Column(modifier = Modifier.weight(1f)) {
+                BasicTextField(
+                    value = title,
+                    onValueChange = onTitleChange,
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.titleLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Text("Tap the name to rename", style = MaterialTheme.typography.bodySmall)
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.screen, vertical = Spacing.md),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+        ) {
+            StatTile(value = "${blocks.size}", label = if (blocks.size == 1) "exercise" else "exercises", modifier = Modifier.weight(1f))
+            StatTile(value = "${filled.size} / $totalSets", label = "sets filled", modifier = Modifier.weight(1f))
+            StatTile(value = formatThousands(volume), label = "kg volume", accent = true, modifier = Modifier.weight(1f))
         }
 
         statusMessage?.let {
@@ -502,97 +493,135 @@ private fun WorkoutBuilderScreen(
                 it,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp)
+                modifier = Modifier.padding(start = Spacing.screen, end = Spacing.screen, bottom = Spacing.sm)
             )
         }
 
-        Spacer(Modifier.height(14.dp))
-
-        LazyColumn(
-            modifier = Modifier.weight(1f).padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            contentPadding = PaddingValues(bottom = 24.dp)
-        ) {
-            items(blocks, key = { it.exercise.id }) { block ->
-                ExerciseTableCard(
-                    block = block,
-                    onChanged = { updated ->
-                        onBlocksChange(blocks.map { if (it.exercise.id == block.exercise.id) updated else it })
-                    },
-                    onRemove = {
-                        onBlocksChange(blocks.filter { it.exercise.id != block.exercise.id })
-                    }
+        if (blocks.isEmpty()) {
+            Box(modifier = Modifier.weight(1f)) {
+                MessageState(
+                    title = "No exercises yet",
+                    body = "Add your first exercise to start logging sets.",
+                    icon = Icons.Filled.FitnessCenter
                 )
             }
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .border(1.dp, AppColors.Divider, RoundedCornerShape(16.dp))
-                        .clickable(onClick = onAddExercise)
-                        .padding(vertical = 14.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.Filled.Add, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(15.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Add exercise", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(start = Spacing.screen, end = Spacing.screen, bottom = Spacing.lg)
+            ) {
+                items(blocks, key = { it.exercise.id }) { block ->
+                    ExerciseTableCard(
+                        block = block,
+                        onChanged = { updated ->
+                            onBlocksChange(blocks.map { if (it.exercise.id == block.exercise.id) updated else it })
+                        },
+                        onRemove = {
+                            onBlocksChange(blocks.filter { it.exercise.id != block.exercise.id })
+                        }
+                    )
                 }
+            }
+        }
+
+        // Bottom bar: always within thumb reach.
+        HorizontalDivider(color = AppColors.Divider)
+        Row(
+            modifier = Modifier.fillMaxWidth()
+                .background(MaterialTheme.colorScheme.background)
+                .navigationBarsPadding()
+                .padding(horizontal = Spacing.screen, vertical = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            val outline = RoundedCornerShape(Radius.control)
+            Row(
+                modifier = Modifier.weight(1f).height(52.dp).clip(outline)
+                    .border(1.dp, MaterialTheme.colorScheme.outline, outline)
+                    .clickable(onClick = onAddExercise),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Exercise", style = MaterialTheme.typography.labelLarge)
+            }
+            Box(modifier = Modifier.weight(1.4f)) {
+                PrimaryButton(
+                    text = if (alreadySaved) "Saved" else "Save workout",
+                    onClick = onSave,
+                    enabled = blocks.isNotEmpty() && !alreadySaved,
+                    loading = saving
+                )
             }
         }
     }
 }
 
 @Composable
+private fun StatTile(value: String, label: String, modifier: Modifier = Modifier, accent: Boolean = false) {
+    val shape = RoundedCornerShape(Radius.control)
+    Column(
+        modifier = modifier.clip(shape)
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, AppColors.Divider, shape)
+            .padding(horizontal = Spacing.md, vertical = 10.dp)
+    ) {
+        Text(
+            value,
+            style = MaterialTheme.typography.titleMedium,
+            color = if (accent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            maxLines = 1
+        )
+        Text(label, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+    }
+}
+
+private val SetColumnWidth = 36.dp
+private val RemoveColumnWidth = 36.dp
+
+@Composable
 private fun ExerciseTableCard(block: ExerciseBlock, onChanged: (ExerciseBlock) -> Unit, onRemove: () -> Unit) {
     var confirmDelete by remember { mutableStateOf(false) }
+    val details = listOfNotNull(
+        block.exercise.muscle_group?.replaceFirstChar { it.uppercase() },
+        block.exercise.equipment_type?.replaceFirstChar { it.uppercase() }
+    ).joinToString(" · ")
 
-    Column(
-        modifier = Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surface)
-            .padding(16.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 12.dp)) {
-            Box(
-                modifier = Modifier.size(34.dp).clip(CircleShape).background(AppColors.AccentContainer),
-                contentAlignment = Alignment.Center
-            ) {
-                MuscleGroupIcon(muscleGroup = block.exercise.muscle_group, modifier = Modifier.size(22.dp))
+    KzCard(contentPadding = 14.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            MuscleTile(block.exercise.muscle_group)
+            Spacer(Modifier.width(Spacing.md))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(block.exercise.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (details.isNotEmpty()) Text(details, style = MaterialTheme.typography.bodySmall, maxLines = 1)
             }
-            Spacer(Modifier.width(10.dp))
-            Text(
-                block.exercise.name,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium,
-                modifier = Modifier.weight(1f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Icon(
-                Icons.Outlined.Delete,
-                contentDescription = "Remove exercise",
-                tint = AppColors.TextTertiary,
-                modifier = Modifier.size(16.dp).clickable { confirmDelete = true }
-            )
+            OverflowMenu(actionLabel = "Remove exercise", onAction = { confirmDelete = true }, contentDescription = "Options for ${block.exercise.name}")
         }
 
-        Row(modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
-            Spacer(Modifier.width(26.dp))
-            Text("KG", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.5.sp))
-            Text("REPS", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.5.sp))
-            Spacer(Modifier.width(26.dp))
+        Spacer(Modifier.height(Spacing.md))
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            Text("SET", style = MaterialTheme.typography.labelSmall, modifier = Modifier.width(SetColumnWidth))
+            Text("KG", style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+            Text("REPS", style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+            Spacer(Modifier.width(RemoveColumnWidth))
         }
 
         block.sets.forEachIndexed { index, set ->
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 3.dp)) {
-                Box(
-                    modifier = Modifier.size(26.dp).clip(RoundedCornerShape(7.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("${index + 1}", style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp), fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(Spacing.sm))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(modifier = Modifier.width(SetColumnWidth)) {
+                    Box(
+                        modifier = Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(AppColors.Divider),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("${index + 1}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
-                Spacer(Modifier.width(8.dp))
                 SetField(
                     value = set.weight,
                     onValueChange = { v ->
@@ -602,7 +631,6 @@ private fun ExerciseTableCard(block: ExerciseBlock, onChanged: (ExerciseBlock) -
                     },
                     modifier = Modifier.weight(1f)
                 )
-                Spacer(Modifier.width(8.dp))
                 SetField(
                     value = set.reps,
                     onValueChange = { v ->
@@ -612,30 +640,29 @@ private fun ExerciseTableCard(block: ExerciseBlock, onChanged: (ExerciseBlock) -
                     },
                     modifier = Modifier.weight(1f)
                 )
-                Icon(
-                    Icons.Filled.Close,
-                    contentDescription = "Remove set",
-                    tint = AppColors.TextTertiary,
-                    modifier = Modifier.width(26.dp).clickable {
+                Box(
+                    modifier = Modifier.size(RemoveColumnWidth).clip(CircleShape).clickable {
                         val updated = block.sets.toMutableList()
                         updated.removeAt(index)
                         if (updated.isEmpty()) updated.add(SetEntry())
                         onChanged(block.copy(sets = updated))
-                    }
-                )
+                    },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Filled.Close, contentDescription = "Remove set ${index + 1}", tint = AppColors.TextTertiary, modifier = Modifier.size(16.dp))
+                }
             }
         }
 
-        Spacer(Modifier.height(8.dp))
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.clickable {
-                onChanged(block.copy(sets = (block.sets + SetEntry()).toMutableList()))
-            }
+        Spacer(Modifier.height(Spacing.xs))
+        TextButton(
+            onClick = { onChanged(block.copy(sets = (block.sets + SetEntry()).toMutableList())) },
+            contentPadding = PaddingValues(horizontal = Spacing.sm),
+            modifier = Modifier.offset(x = (-8).dp)
         ) {
-            Icon(Icons.Filled.Add, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(13.dp))
-            Spacer(Modifier.width(6.dp))
-            Text("Add set", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(Icons.Filled.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(Spacing.xs))
+            Text("Add set", style = MaterialTheme.typography.labelLarge.copy(fontSize = MaterialTheme.typography.bodyMedium.fontSize), color = MaterialTheme.colorScheme.primary)
         }
     }
 
@@ -658,21 +685,33 @@ private fun ExerciseTableCard(block: ExerciseBlock, onChanged: (ExerciseBlock) -
 
 @Composable
 private fun SetField(value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(10.dp)
     BasicTextField(
         value = value,
         onValueChange = { raw -> onValueChange(raw.filter { it.isDigit() || it == '.' }.take(6)) },
         singleLine = true,
-        textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+        textStyle = MaterialTheme.typography.titleSmall.copy(color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center),
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-        modifier = modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(MaterialTheme.colorScheme.background)
-            .padding(horizontal = 10.dp, vertical = 8.dp)
+        modifier = modifier,
+        decorationBox = { inner ->
+            Box(
+                modifier = Modifier.fillMaxWidth().height(40.dp).clip(shape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .border(1.dp, if (value.isNotEmpty()) AppColors.AccentContainer else AppColors.Divider, shape)
+                    .padding(horizontal = Spacing.sm),
+                contentAlignment = Alignment.Center
+            ) {
+                if (value.isEmpty()) {
+                    Text("–", style = MaterialTheme.typography.titleSmall, color = AppColors.TextTertiary)
+                }
+                inner()
+            }
+        }
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 private fun ExercisePickerScreen(
     exercises: List<Exercise>,
@@ -695,37 +734,38 @@ private fun ExercisePickerScreen(
                     (equipmentFilter == null || ex.equipment_type == equipmentFilter)
         }
     }
+    // A, B, C… sections; digits and symbols go under "#".
+    val sections = remember(filtered) {
+        filtered.groupBy { ex -> ex.name.firstOrNull()?.uppercaseChar()?.takeIf { it.isLetter() } ?: '#' }
+            .entries.sortedBy { if (it.key == '#') ' ' else it.key }
+    }
 
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
+    Column(modifier = Modifier.fillMaxSize()) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 18.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = Spacing.xs, end = Spacing.screen, top = Spacing.md),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = "Back",
-                modifier = Modifier.size(22.dp).clickable(onClick = onBack)
-            )
-            Spacer(Modifier.width(14.dp))
-            Text(
-                "Add exercise",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Medium
-            )
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+            }
+            Text("Add exercise", style = MaterialTheme.typography.titleLarge)
         }
 
+        val fieldShape = RoundedCornerShape(Radius.control)
         Row(
-            modifier = Modifier.fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
+            modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.screen, vertical = Spacing.sm)
+                .height(48.dp)
+                .clip(fieldShape)
                 .background(MaterialTheme.colorScheme.surface)
-                .padding(horizontal = 14.dp, vertical = 11.dp),
+                .border(1.dp, if (query.isNotEmpty()) AppColors.AccentContainer else AppColors.Divider, fieldShape)
+                .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(Icons.Filled.Search, contentDescription = null, tint = AppColors.TextTertiary, modifier = Modifier.size(16.dp))
+            Icon(Icons.Filled.Search, contentDescription = null, tint = AppColors.TextTertiary, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(10.dp))
             Box(modifier = Modifier.weight(1f)) {
                 if (query.isEmpty()) {
-                    Text("Search exercises", style = MaterialTheme.typography.bodyMedium, color = AppColors.TextTertiary)
+                    Text("Search ${exercises.size} exercises", style = MaterialTheme.typography.bodyMedium, color = AppColors.TextTertiary)
                 }
                 BasicTextField(
                     value = query,
@@ -737,90 +777,68 @@ private fun ExercisePickerScreen(
                 )
             }
             if (query.isNotEmpty()) {
-                Icon(
-                    Icons.Filled.Close,
-                    contentDescription = "Clear search",
-                    tint = AppColors.TextTertiary,
-                    modifier = Modifier.size(15.dp).clickable { query = "" }
-                )
+                IconButton(onClick = { query = "" }, modifier = Modifier.offset(x = 10.dp)) {
+                    Icon(Icons.Filled.Close, contentDescription = "Clear search", tint = AppColors.TextTertiary, modifier = Modifier.size(16.dp))
+                }
             }
         }
 
-        Spacer(Modifier.height(12.dp))
-
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterPill(
-                label = equipmentFilter ?: "Equipment",
-                active = equipmentFilter != null,
-                modifier = Modifier.weight(1f),
-                onClick = { showEquipmentSheet = true }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.screen, vertical = Spacing.xs),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+        ) {
+            PickerFilterChip(
+                placeholder = "Muscle group",
+                value = muscleFilter?.replaceFirstChar { it.uppercase() },
+                onOpen = { showMuscleSheet = true },
+                onClear = { muscleFilter = null }
             )
-            FilterPill(
-                label = muscleFilter?.replaceFirstChar { it.uppercase() } ?: "Muscle group",
-                active = muscleFilter != null,
-                modifier = Modifier.weight(1f),
-                onClick = { showMuscleSheet = true }
+            PickerFilterChip(
+                placeholder = "Equipment",
+                value = equipmentFilter?.replaceFirstChar { it.uppercase() },
+                onOpen = { showEquipmentSheet = true },
+                onClear = { equipmentFilter = null }
             )
         }
-
-        Spacer(Modifier.height(16.dp))
-
-        Text(
-            if (filtered.size == 1) "1 exercise" else "${filtered.size} exercises",
-            style = MaterialTheme.typography.labelSmall,
-            modifier = Modifier.padding(start = 2.dp, bottom = 6.dp)
-        )
 
         if (filtered.isEmpty()) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(top = 40.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Icon(Icons.Filled.SearchOff, contentDescription = null, tint = AppColors.TextTertiary, modifier = Modifier.size(28.dp))
-                Spacer(Modifier.height(12.dp))
-                Text("No matches", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "Try a different search or clear a filter",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            MessageState(
+                title = "No matches",
+                body = "Try a different search or clear a filter.",
+                icon = Icons.Filled.SearchOff
+            )
         } else {
             LazyColumn(
-                modifier = Modifier.fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(MaterialTheme.colorScheme.surface)
-                    .padding(horizontal = 14.dp),
-                contentPadding = PaddingValues(bottom = 24.dp)
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = Spacing.screen, end = Spacing.screen, top = Spacing.sm, bottom = Spacing.xxl)
             ) {
-                itemsIndexed(filtered, key = { _, e -> e.id }) { index, exercise ->
-                    val alreadyAdded = exercise.id in alreadySelected
-                    Row(
-                        modifier = Modifier.fillMaxWidth()
-                            .clickable(enabled = !alreadyAdded) { onSelect(exercise) }
-                            .padding(vertical = 13.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(exercise.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                            val details = listOfNotNull(exercise.muscle_group, exercise.equipment_type).joinToString(" · ")
-                            if (details.isNotBlank()) {
-                                Spacer(Modifier.height(2.dp))
-                                Text(details, style = MaterialTheme.typography.bodySmall, color = AppColors.TextTertiary)
-                            }
-                        }
-                        if (alreadyAdded) {
-                            Box(
-                                modifier = Modifier.clip(RoundedCornerShape(6.dp))
-                                    .background(AppColors.AccentContainer)
-                                    .padding(horizontal = 9.dp, vertical = 3.dp)
-                            ) {
-                                Text("Added", style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp), fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.primary)
-                            }
-                        }
+                item(key = "count") {
+                    Text(
+                        if (filtered.size == 1) "1 RESULT" else "${filtered.size} RESULTS",
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.padding(start = 2.dp, bottom = Spacing.xs)
+                    )
+                }
+                sections.forEach { (letter, group) ->
+                    stickyHeader(key = "h-$letter") {
+                        Text(
+                            letter.toString(),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.fillMaxWidth()
+                                .background(MaterialTheme.colorScheme.background)
+                                .padding(start = 2.dp, top = Spacing.md, bottom = 6.dp)
+                        )
                     }
-                    if (index < filtered.lastIndex) HorizontalDivider(color = AppColors.Divider)
+                    itemsIndexed(group, key = { _, e -> e.id }) { index, exercise ->
+                        PickerRow(
+                            exercise = exercise,
+                            added = exercise.id in alreadySelected,
+                            first = index == 0,
+                            last = index == group.lastIndex,
+                            onSelect = { onSelect(exercise) }
+                        )
+                    }
                 }
             }
         }
@@ -846,24 +864,84 @@ private fun ExercisePickerScreen(
     }
 }
 
+/** One exercise in the picker. Rows of a letter section join into one card. */
 @Composable
-private fun FilterPill(label: String, active: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (active) AppColors.AccentContainer else MaterialTheme.colorScheme.surface)
-            .clickable(onClick = onClick)
-            .padding(vertical = 9.dp),
-        contentAlignment = Alignment.Center
+private fun PickerRow(exercise: Exercise, added: Boolean, first: Boolean, last: Boolean, onSelect: () -> Unit) {
+    val r = Radius.card
+    val shape = RoundedCornerShape(
+        topStart = if (first) r else 0.dp, topEnd = if (first) r else 0.dp,
+        bottomStart = if (last) r else 0.dp, bottomEnd = if (last) r else 0.dp
+    )
+    val details = listOfNotNull(
+        exercise.muscle_group?.replaceFirstChar { it.uppercase() },
+        exercise.equipment_type?.replaceFirstChar { it.uppercase() }
+    ).joinToString(" · ")
+    Column(modifier = Modifier.fillMaxWidth().clip(shape).background(MaterialTheme.colorScheme.surface)) {
+        Row(
+            modifier = Modifier.fillMaxWidth()
+                .clickable(enabled = !added, onClick = onSelect)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            MuscleTile(exercise.muscle_group)
+            Spacer(Modifier.width(Spacing.md))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(exercise.name, style = MaterialTheme.typography.titleSmall.copy(fontSize = MaterialTheme.typography.bodyMedium.fontSize), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (details.isNotEmpty()) Text(details, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+            }
+            Spacer(Modifier.width(Spacing.sm))
+            if (added) {
+                Row(
+                    modifier = Modifier.height(32.dp).clip(RoundedCornerShape(16.dp))
+                        .background(AppColors.AccentContainer)
+                        .padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Added", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                }
+            } else {
+                Box(
+                    modifier = Modifier.size(32.dp).clip(CircleShape).border(1.dp, MaterialTheme.colorScheme.outline, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Filled.Add, contentDescription = "Add ${exercise.name}", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                }
+            }
+        }
+        if (!last) HorizontalDivider(color = AppColors.Divider, modifier = Modifier.padding(start = 66.dp))
+    }
+}
+
+/** "Muscle group ▾" until a value is picked, then "Chest ×" (tap × to clear). */
+@Composable
+private fun PickerFilterChip(placeholder: String, value: String?, onOpen: () -> Unit, onClear: () -> Unit) {
+    val active = value != null
+    val shape = RoundedCornerShape(18.dp)
+    Row(
+        modifier = Modifier.height(36.dp).clip(shape)
+            .background(if (active) AppColors.Accent.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surface)
+            .border(1.dp, if (active) AppColors.Accent.copy(alpha = 0.5f) else AppColors.Divider, shape)
+            .clickable(onClick = onOpen)
+            .padding(start = 14.dp, end = if (active) 4.dp else 10.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            label,
-            style = MaterialTheme.typography.bodySmall,
-            fontWeight = if (active) FontWeight.Medium else FontWeight.Normal,
-            color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            value ?: placeholder,
+            style = if (active) MaterialTheme.typography.labelLarge.copy(fontSize = MaterialTheme.typography.bodyMedium.fontSize) else MaterialTheme.typography.bodyMedium,
+            color = if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
         )
+        if (active) {
+            Box(
+                modifier = Modifier.size(28.dp).clip(CircleShape).clickable(onClick = onClear),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Filled.Close, contentDescription = "Clear $placeholder filter", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
+            }
+        } else {
+            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+        }
     }
 }
 
