@@ -708,7 +708,7 @@ private fun InlineNumberField(value: String, onValueChange: (String) -> Unit, wi
             .onFocusChanged { focused = it.isFocused }
             .drawBehind {
                 drawLine(
-                    color = if (focused) AppColors.Accent else Color(0xFF232323),
+                    color = if (focused) AppColors.Accent else MaterialTheme.colorScheme.outline,
                     start = Offset(0f, size.height),
                     end = Offset(size.width, size.height),
                     strokeWidth = 1.dp.toPx()

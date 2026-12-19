@@ -27,44 +27,47 @@ import liftlog.shared.generated.resources.inter_medium
 import liftlog.shared.generated.resources.inter_semibold
 import liftlog.shared.generated.resources.inter_bold
 
-private val Mint = Color(0xFF6FD3BE)
-private val MintDark = Color(0xFF2B8272)
-private val DarkBackground = Color(0xFF0B0D0E)
-private val DarkSurface = Color(0xFF121517)
-private val DarkSurfaceVariant = Color(0xFF1B2023)
-private val OnDark = Color(0xFFEDF1F2)
-private val OnDarkVariant = Color(0xFF8B9699)
+// KineZen "Iris" palette: soft violet accent on ink.
+private val Iris = Color(0xFF9D8CFF)
+private val IrisDeep = Color(0xFF5B4DC7)
+private val DarkBackground = Color(0xFF0C0B12)
+private val DarkSurface = Color(0xFF16151F)
+private val DarkSurfaceVariant = Color(0xFF1E1C28)
+private val OnDark = Color(0xFFF3F2F8)
+private val OnDarkVariant = Color(0xFFA7A4B8)
 private val ErrorRed = Color(0xFFE85D5D)
 
 object AppColors {
     // Brand accent + semantic tokens (use these instead of hardcoding colours in screens)
-    val Accent = Mint
-    val OnAccent = Color(0xFF06302A)            // text/icons on top of Accent
-    val AccentContainer = Color(0xFF16322D)     // selected chips, icon circles
-    val AccentContainerDim = Color(0xFF122622)  // subtler tinted surface
+    val Accent = Iris
+    val OnAccent = Color(0xFF120B33)            // text/icons on top of Accent
+    val AccentContainer = Color(0xFF262144)     // selected chips, icon circles
+    val AccentContainerDim = Color(0xFF1C1932)  // subtler tinted surface
 
-    val NavBar = Color(0xFF15191B)
-    val TextTertiary = Color(0xFF667376)
-    val Divider = Color(0xFF1A1F21)
+    val NavBar = Color(0xFF13121B)
+    val TextTertiary = Color(0xFF7D7992)
+    val Divider = Color(0xFF25232F)
     val Destructive = Color(0xFFC4564C)
-    val HeatEmpty = Color(0xFF1B2023)
-    val HeatLow = Color(0xFF1F4A43)
-    val HeatMid = Color(0xFF2F8274)
-    val HeatFull = Mint
+    val HeatEmpty = Color(0xFF1E1C28)
+    val HeatLow = Color(0xFF3E3962)
+    val HeatMid = Color(0xFF675CA5)
+    val HeatFull = Iris
 }
 
 private val KineZenDarkColors = darkColorScheme(
-    primary = Mint,
-    onPrimary = Color(0xFF06302A),
-    primaryContainer = MintDark,
+    primary = Iris,
+    onPrimary = Color(0xFF120B33),
+    primaryContainer = IrisDeep,
     onPrimaryContainer = Color(0xFFFFFFFF),
-    secondary = Mint,
+    secondary = Iris,
     background = DarkBackground,
     onBackground = OnDark,
     surface = DarkSurface,
     onSurface = OnDark,
     surfaceVariant = DarkSurfaceVariant,
     onSurfaceVariant = OnDarkVariant,
+    outline = Color(0xFF3A3748),
+    outlineVariant = Color(0xFF25232F),
     error = ErrorRed,
     onError = Color(0xFF1A1A1A)
 )
@@ -89,7 +92,7 @@ private fun interFontFamily() = FontFamily(
 fun KineZenTheme(content: @Composable () -> Unit) {
     val interFamily = interFontFamily()
     val typography = Typography(
-        headlineMedium = TextStyle(fontFamily = interFamily, fontWeight = FontWeight.Bold, fontSize = 26.sp, letterSpacing = (-0.5).sp, color = Mint),
+        headlineMedium = TextStyle(fontFamily = interFamily, fontWeight = FontWeight.Bold, fontSize = 26.sp, letterSpacing = (-0.5).sp, color = Iris),
         titleLarge = TextStyle(fontFamily = interFamily, fontWeight = FontWeight.SemiBold, fontSize = 20.sp),
         titleMedium = TextStyle(fontFamily = interFamily, fontWeight = FontWeight.SemiBold, fontSize = 16.sp),
         bodyLarge = TextStyle(fontFamily = interFamily, fontWeight = FontWeight.Normal, fontSize = 16.sp),
