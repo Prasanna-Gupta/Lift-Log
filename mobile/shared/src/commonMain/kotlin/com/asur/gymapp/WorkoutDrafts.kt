@@ -1,0 +1,80 @@
+package com.asur.gymapp
+
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
+import kotlin.time.Clock
+
+data class SetEntry(val weight: String = "", val reps: String = "")
+data class ExerciseBlock(val exercise: Exercise, val sets: MutableList<SetEntry> = mutableListOf(SetEntry()))
+data class WorkoutDraft(val id: String, val title: String, val blocks: List<ExerciseBlock> = emptyList(), val lastEditedDate: String)
+
+/** A set that will be written: both numbers present and parseable. */
+data class SetToSave(val exerciseId: String, val setNumber: Int, val weight: Double, val reps: Int)
+
+/**
+ * The sets a save will write. Rows missing a weight or reps are skipped, and
+ * the kept rows are numbered 1, 2, 3 per exercise. Numbering by row position
+ * (as before) turned [filled, empty, filled] into sets 1 and 3.
+ */
+fun setsToSave(blocks: List<ExerciseBlock>): List<SetToSave> = blocks.flatMap { block ->
+    block.sets
+        .mapNotNull { set ->
+            val weight = set.weight.toDoubleOrNull() ?: return@mapNotNull null
+            val reps = set.reps.toIntOrNull() ?: return@mapNotNull null
+            weight to reps
+        }
+        .mapIndexed { index, (weight, reps) -> SetToSave(block.exercise.id, index + 1, weight, reps) }
+}
+
+fun defaultTitleFor(date: LocalDate): String = when (date.dayOfWeek) {
+    DayOfWeek.MONDAY -> "Monday"
+    DayOfWeek.TUESDAY -> "Tuesday"
+    DayOfWeek.WEDNESDAY -> "Wednesday"
+    DayOfWeek.THURSDAY -> "Thursday"
+    DayOfWeek.FRIDAY -> "Friday"
+    DayOfWeek.SATURDAY -> "Saturday"
+    DayOfWeek.SUNDAY -> "Sunday"
+}
+
+private var draftIdCounter = 0
+fun newDraftId(): String = "draft_${draftIdCounter++}_${Clock.System.now().toEpochMilliseconds()}"
+
+fun WorkoutDraft.toPersisted(): PersistedDraft = PersistedDraft(
+    id = id,
+    title = title,
+    lastEditedDate = lastEditedDate,
+    blocks = blocks.map { block ->
+        PersistedExerciseBlock(
+            exerciseId = block.exercise.id,
+            exerciseName = block.exercise.name,
+            muscleGroup = block.exercise.muscle_group,
+            equipmentType = block.exercise.equipment_type,
+            sets = block.sets.map { PersistedSetEntry(it.weight, it.reps) }
+        )
+    }
+)
+
+/**
+ * A saved draft as it should reopen on [today]: same exercises and set rows,
+ * with the numbers cleared if it was last edited on another day.
+ *
+ * [today] is a log date (04:00 rollover). It used to be the calendar date, so
+ * a session that ran past midnight had its sets wiped when the app reopened,
+ * and the header showed a different day from the one the save used.
+ */
+fun PersistedDraft.restoreFor(today: String): WorkoutDraft {
+    val isStale = lastEditedDate != today
+    return WorkoutDraft(
+        id = id,
+        title = title,
+        lastEditedDate = today,
+        blocks = blocks.map { pb ->
+            ExerciseBlock(
+                exercise = Exercise(id = pb.exerciseId, name = pb.exerciseName, muscle_group = pb.muscleGroup, equipment_type = pb.equipmentType),
+                sets = pb.sets.map {
+                    if (isStale) SetEntry() else SetEntry(it.weight, it.reps)
+                }.toMutableList()
+            )
+        }
+    )
+}
