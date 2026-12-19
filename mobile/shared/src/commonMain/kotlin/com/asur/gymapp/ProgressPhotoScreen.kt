@@ -17,7 +17,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
-import kotlinx.coroutines.launch
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -30,42 +32,25 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
 
 @Composable
-fun ProgressPhotosScreen(onBack: () -> Unit) {
-    val scope = rememberCoroutineScope()
-    var photos by remember { mutableStateOf<List<ProgressPhotoRow>>(emptyList()) }
-    var photoUrls by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
-    var weightHistory by remember { mutableStateOf<List<Pair<kotlinx.datetime.LocalDate, Double>>>(emptyList()) }
-    var loading by remember { mutableStateOf(true) }
-    var uploading by remember { mutableStateOf(false) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
-    var previewPhoto by remember { mutableStateOf<ProgressPhotoRow?>(null) }
-    var confirmDelete by remember { mutableStateOf(false) }
+fun ProgressPhotosScreen(
+    onBack: () -> Unit,
+    // An initializer is required in common code; see NotificationsScreen.
+    viewModel: ProgressPhotosViewModel = viewModel { ProgressPhotosViewModel() },
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    // The open photo is saved by id, so rotating keeps it open.
+    var previewId by rememberSaveable { mutableStateOf<String?>(null) }
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
 
-    suspend fun refresh() {
-        photos = fetchProgressPhotos()
-        photoUrls = photos.associate { it.id to getPhotoUrl(it.storage_path) }
-        weightHistory = fetchWeightHistory()
-        loading = false
-    }
+    LaunchedEffect(Unit) { viewModel.onShown() }
 
-    LaunchedEffect(Unit) { refresh() }
+    val pickerLauncher = rememberPhotoPickerLauncher { bytes, ext -> viewModel.onPhotoPicked(bytes, ext) }
 
-    val pickerLauncher = rememberPhotoPickerLauncher { bytes, ext ->
-        scope.launch {
-            uploading = true
-            errorMessage = null
-            try {
-                uploadProgressPhoto(bytes, ext)
-                refresh()
-            } catch (e: Exception) {
-                errorMessage = "Couldn't upload that photo. ${e.message}"
-            } finally {
-                uploading = false
-            }
-        }
-    }
+    val photos = state.photos
+    val uploading = state.uploading
+    val weightHistory = state.weightHistory
 
-    val preview = previewPhoto
+    val preview = photos.find { it.id == previewId }
     if (preview != null) {
         Column(modifier = Modifier.fillMaxSize()) {
             Row(
@@ -75,7 +60,7 @@ fun ProgressPhotosScreen(onBack: () -> Unit) {
                 Icon(
                     Icons.Filled.Close,
                     contentDescription = "Close",
-                    modifier = Modifier.size(22.dp).clickable { previewPhoto = null }
+                    modifier = Modifier.size(22.dp).clickable { previewId = null }
                 )
                 Spacer(Modifier.width(14.dp))
                 Column(modifier = Modifier.weight(1f)) {
@@ -100,7 +85,7 @@ fun ProgressPhotosScreen(onBack: () -> Unit) {
                 )
             }
             AsyncImage(
-                model = photoUrls[preview.id],
+                model = state.urlFor(preview),
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxWidth().weight(1f)
@@ -124,11 +109,8 @@ fun ProgressPhotosScreen(onBack: () -> Unit) {
                 confirmButton = {
                     TextButton(onClick = {
                         confirmDelete = false
-                        scope.launch {
-                            deleteProgressPhoto(preview.id, preview.storage_path)
-                            previewPhoto = null
-                            refresh()
-                        }
+                        previewId = null
+                        viewModel.onDeleteConfirmed(preview)
                     }) { Text("Delete", color = AppColors.Destructive) }
                 },
                 dismissButton = {
@@ -184,7 +166,7 @@ fun ProgressPhotosScreen(onBack: () -> Unit) {
             }
         }
 
-        errorMessage?.let {
+        state.actionError?.let {
             Text(
                 it,
                 style = MaterialTheme.typography.bodySmall,
@@ -194,9 +176,30 @@ fun ProgressPhotosScreen(onBack: () -> Unit) {
             Spacer(Modifier.height(8.dp))
         }
 
-        if (loading) {
+        val loadError = state.loadError
+        if (state.loading) {
             Box(modifier = Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+            }
+        } else if (loadError != null) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 40.dp, vertical = 48.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    "Couldn't load your photos",
+                    style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp),
+                    fontWeight = FontWeight.Medium
+                )
+                Spacer(Modifier.height(7.dp))
+                Text(
+                    loadError,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(12.dp))
+                TextButton(onClick = viewModel::load) { Text("Try again", color = MaterialTheme.colorScheme.primary) }
             }
         } else if (photos.isEmpty()) {
             Column(
@@ -252,10 +255,6 @@ fun ProgressPhotosScreen(onBack: () -> Unit) {
                 }
             }
         } else {
-            val grouped = photos
-                .sortedByDescending { it.date }
-                .groupBy { it.date.take(7) }
-
             LazyVerticalGrid(
                 columns = GridCells.Fixed(2),
                 horizontalArrangement = Arrangement.spacedBy(9.dp),
@@ -285,7 +284,7 @@ fun ProgressPhotosScreen(onBack: () -> Unit) {
                     }
                 }
 
-                grouped.forEach { (monthKey, monthPhotos) ->
+                state.months.forEach { (monthKey, monthPhotos) ->
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         Text(
                             formatMonthYear("$monthKey-01").uppercase(),
@@ -295,12 +294,12 @@ fun ProgressPhotosScreen(onBack: () -> Unit) {
                     }
                     items(monthPhotos, key = { it.id }) { photo ->
                         Column {
-                            val url = photoUrls[photo.id]
+                            val url = state.urlFor(photo)
                             Box(
                                 modifier = Modifier.fillMaxWidth().aspectRatio(0.75f)
                                     .clip(MaterialTheme.shapes.small)
                                     .background(MaterialTheme.colorScheme.surfaceVariant)
-                                    .clickable { previewPhoto = photo }
+                                    .clickable { previewId = photo.id }
                             ) {
                                 if (url != null) {
                                     AsyncImage(
@@ -324,14 +323,4 @@ fun ProgressPhotosScreen(onBack: () -> Unit) {
             }
         }
     }
-}
-
-/**
- * Most recent weight logged on or before the given date — matches how someone
- * would naturally think of "what did I weigh around this photo," since weigh-ins
- * and photos are rarely on the exact same day.
- */
-private fun weightNearDate(history: List<Pair<kotlinx.datetime.LocalDate, Double>>, date: String): Double? {
-    val target = runCatching { kotlinx.datetime.LocalDate.parse(date) }.getOrNull() ?: return null
-    return history.lastOrNull { it.first <= target }?.second
 }
