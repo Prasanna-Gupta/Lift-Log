@@ -6,6 +6,8 @@ import com.asur.gymapp.core.formatDayMonth
 import com.asur.gymapp.core.supabase
 import com.asur.gymapp.ui.AppColors
 import com.asur.gymapp.ui.MuscleGroupIcon
+import com.asur.gymapp.ui.NavBarClearance
+import com.asur.gymapp.ui.OverflowChipRow
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -123,68 +125,70 @@ fun LogWorkoutScreen(
                 }
             }
 
-            Column(modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "Today, ${formatDayMonth(state.today)}",
-                    style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp),
-                    fontWeight = FontWeight.Medium
-                )
-                Spacer(Modifier.height(3.dp))
-                Text(
-                    if (todayStatus.hasLoggedToday) "${todayStatus.exerciseCount} exercises logged"
-                    else "Nothing logged yet",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(20.dp))
+            // The whole page scrolls as one list, so the header never clips the
+            // first card and the last item clears the floating nav bar.
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = NavBarClearance)
+            ) {
+                item(key = "header") {
+                    Column {
+                        Text(
+                            "Today, ${formatDayMonth(state.today)}",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            if (todayStatus.hasLoggedToday) "${todayStatus.exerciseCount} exercises logged"
+                            else "Nothing logged yet",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(16.dp))
 
-                loadError?.let {
-                    Text(it, color = MaterialTheme.colorScheme.error)
-                    TextButton(onClick = viewModel::loadExercises) { Text("Try again", color = MaterialTheme.colorScheme.primary) }
-                    Spacer(Modifier.height(10.dp))
+                        loadError?.let {
+                            Text(it, color = MaterialTheme.colorScheme.error)
+                            TextButton(onClick = viewModel::loadExercises) { Text("Try again", color = MaterialTheme.colorScheme.primary) }
+                            Spacer(Modifier.height(10.dp))
+                        }
+
+                        Text(
+                            "YOUR TEMPLATES",
+                            style = MaterialTheme.typography.labelSmall,
+                            modifier = Modifier.padding(start = 2.dp)
+                        )
+                    }
                 }
-
-                Text(
-                    "YOUR TEMPLATES",
-                    style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.padding(start = 2.dp, bottom = 2.dp)
-                )
-
-                Box(modifier = Modifier.weight(1f)) {
-                    LazyColumn(
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                        contentPadding = PaddingValues(top = 10.dp, bottom = 24.dp)
+                items(drafts, key = { it.id }) { draft ->
+                    DayCard(
+                        draft = draft,
+                        lastLoggedDate = lastLoggedDates[draft.title],
+                        showRemove = drafts.size > 1,
+                        onOpen = { viewModel.openDraft(draft.id) },
+                        onRemove = { viewModel.removeDraft(draft.id) }
+                    )
+                }
+                item(key = "new-day") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .border(1.dp, AppColors.Divider, RoundedCornerShape(16.dp))
+                            .clickable(onClick = viewModel::openNewDay)
+                            .heightIn(min = 52.dp)
+                            .padding(vertical = 14.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        items(drafts, key = { it.id }) { draft ->
-                            DayCard(
-                                draft = draft,
-                                lastLoggedDate = lastLoggedDates[draft.title],
-                                showRemove = drafts.size > 1,
-                                onOpen = { viewModel.openDraft(draft.id) },
-                                onRemove = { viewModel.removeDraft(draft.id) }
-                            )
-                        }
-                        item {
-                            Row(
-                                modifier = Modifier.fillMaxWidth()
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .border(1.dp, AppColors.Divider, RoundedCornerShape(16.dp))
-                                    .clickable(onClick = viewModel::openNewDay)
-                                    .padding(vertical = 14.dp),
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    Icons.Filled.Add,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(15.dp)
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Text("New day", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
+                        Icon(
+                            Icons.Filled.Add,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text("New day", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -205,7 +209,7 @@ fun LogWorkoutScreen(
                 ) {
                     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
                         Spacer(Modifier.height(4.dp))
-                        Text("New day", style = MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp), fontWeight = FontWeight.Medium)
+                        Text("New day", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
                         Spacer(Modifier.height(3.dp))
                         Text(
                             "Start blank or reuse a template",
@@ -325,33 +329,42 @@ private fun DayCard(
             verticalAlignment = Alignment.Top
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(draft.title, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp), fontWeight = FontWeight.Medium)
+                Text(draft.title, style = MaterialTheme.typography.titleSmall)
                 if (muscleGroups.isNotEmpty()) {
                     Spacer(Modifier.height(6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        muscleGroups.take(3).forEach { group ->
+                    OverflowChipRow(
+                        items = muscleGroups,
+                        spacing = 5.dp,
+                        chip = { group ->
                             Box(
                                 modifier = Modifier.clip(RoundedCornerShape(5.dp))
                                     .background(AppColors.AccentContainer)
                                     .padding(horizontal = 7.dp, vertical = 2.dp)
                             ) {
-                                Text(group, style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp), color = MaterialTheme.colorScheme.primary)
+                                Text(
+                                    group,
+                                    style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp),
+                                    color = MaterialTheme.colorScheme.primary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
-                        }
-                        if (muscleGroups.size > 3) {
+                        },
+                        overflowChip = { hidden ->
                             Box(
                                 modifier = Modifier.clip(RoundedCornerShape(5.dp))
                                     .background(AppColors.AccentContainerDim)
                                     .padding(horizontal = 7.dp, vertical = 2.dp)
                             ) {
                                 Text(
-                                    "+${muscleGroups.size - 3}",
+                                    "+$hidden",
                                     style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp),
-                                    color = AppColors.TextTertiary
+                                    color = AppColors.TextTertiary,
+                                    maxLines = 1
                                 )
                             }
                         }
-                    }
+                    )
                 }
             }
             if (showRemove) {
@@ -359,7 +372,12 @@ private fun DayCard(
                     Icons.Filled.Close,
                     contentDescription = "Remove day",
                     tint = AppColors.TextTertiary,
-                    modifier = Modifier.size(16.dp).clickable(onClick = onRemove)
+                    // 40dp tap area around a 16dp glyph, pulled into the card's corner.
+                    modifier = Modifier.offset(x = 12.dp, y = (-12).dp)
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .clickable(onClick = onRemove)
+                        .padding(12.dp)
                 )
             } else {
                 Icon(
@@ -384,39 +402,39 @@ private fun DayCard(
 
         if (draft.blocks.isNotEmpty()) {
             Spacer(Modifier.height(10.dp))
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                draft.blocks.take(3).forEach { block ->
+            OverflowChipRow(
+                items = draft.blocks,
+                modifier = Modifier.fillMaxWidth(),
+                chip = { block ->
                     Box(
-                        modifier = Modifier.clip(RoundedCornerShape(7.dp))
+                        modifier = Modifier.clip(RoundedCornerShape(8.dp))
                             .background(MaterialTheme.colorScheme.surfaceVariant)
-                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
                     ) {
                         Text(
                             block.exercise.name,
-                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                }
-                if (draft.blocks.size > 3) {
+                },
+                overflowChip = { hidden ->
                     Box(
-                        modifier = Modifier.clip(RoundedCornerShape(7.dp))
-                            .background(MaterialTheme.colorScheme.surface)
-                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                        modifier = Modifier.clip(RoundedCornerShape(8.dp))
+                            .border(1.dp, AppColors.Divider, RoundedCornerShape(8.dp))
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
                     ) {
                         Text(
-                            "+${draft.blocks.size - 3}",
-                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                            color = AppColors.TextTertiary
+                            "+$hidden",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
                         )
                     }
                 }
-            }
+            )
         }
     }
 }
@@ -452,7 +470,6 @@ private fun WorkoutBuilderScreen(
                 onValueChange = onTitleChange,
                 singleLine = true,
                 textStyle = MaterialTheme.typography.titleLarge.copy(
-                    fontSize = 19.sp,
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurface
                 ),
@@ -692,7 +709,7 @@ private fun ExercisePickerScreen(
             Spacer(Modifier.width(14.dp))
             Text(
                 "Add exercise",
-                style = MaterialTheme.typography.titleLarge.copy(fontSize = 19.sp),
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Medium
             )
         }
@@ -868,7 +885,7 @@ private fun FilterSheet(
         ) }
     ) {
         Column(modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
-            Text(title, style = MaterialTheme.typography.titleLarge.copy(fontSize = 16.sp), fontWeight = FontWeight.Medium)
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(14.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterOptionChip(label = "All", active = selected == null, onClick = { onSelect(null) })

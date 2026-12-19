@@ -143,7 +143,7 @@ fun ProfileScreen(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text("Couldn't load your profile", style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp), fontWeight = FontWeight.Medium)
+                    Text("Couldn't load your profile", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
                     Spacer(Modifier.height(6.dp))
                     Text(loadError, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                     Spacer(Modifier.height(12.dp))
@@ -178,7 +178,7 @@ fun ProfileScreen(
                     Column(modifier = Modifier.weight(1f).padding(top = 6.dp)) {
                         Text(
                             p?.name ?: "You",
-                            style = MaterialTheme.typography.titleLarge.copy(fontSize = 21.sp),
+                            style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Medium
                         )
                         p?.email?.let {
@@ -215,7 +215,7 @@ fun ProfileScreen(
                         Row(verticalAlignment = Alignment.Bottom) {
                             Text(
                                 "$animatedStreak",
-                                style = MaterialTheme.typography.displayLarge.copy(fontSize = 46.sp),
+                                style = MaterialTheme.typography.displayMedium,
                                 fontWeight = FontWeight.Medium,
                                 color = MaterialTheme.colorScheme.primary
                             )
@@ -444,7 +444,7 @@ fun EditProfileScreen(
                 modifier = Modifier.size(22.dp).clickable { attemptBack() }
             )
             Spacer(Modifier.width(14.dp))
-            Text("Edit profile", style = MaterialTheme.typography.titleLarge.copy(fontSize = 19.sp), fontWeight = FontWeight.Medium)
+            Text("Edit profile", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Medium)
         }
         Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Text("MEASUREMENTS", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(start = 4.dp))
@@ -583,7 +583,7 @@ fun EditProfileScreen(
                 contentColor = AppColors.OnAccent
             )
         ) {
-            Text(if (saving) "Saving" else "Save changes", style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp), fontWeight = FontWeight.Medium)
+            Text(if (saving) "Saving" else "Save changes", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium)
         }
         Spacer(Modifier.height(124.dp))
     }
@@ -673,7 +673,7 @@ private fun ActionRow(
             ) {
                 Text(
                     if (badgeCount > 9) "9+" else "$badgeCount",
-                    style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp, fontSize = 11.sp),
+                    style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 0.sp),
                     fontWeight = FontWeight.Medium,
                     color = AppColors.OnAccent
                 )
@@ -691,12 +691,12 @@ private fun ActionRow(
 @Composable
 private fun InlineNumberField(value: String, onValueChange: (String) -> Unit, widthDp: Int) {
     var focused by remember { mutableStateOf(false) }
+    val idleLineColor = MaterialTheme.colorScheme.outline
     BasicTextField(
         value = value,
         onValueChange = { raw -> onValueChange(raw.filter { it.isDigit() || it == '.' }.take(6)) },
         singleLine = true,
-        textStyle = MaterialTheme.typography.bodyLarge.copy(
-            fontSize = 15.sp,
+        textStyle = MaterialTheme.typography.titleSmall.copy(
             fontWeight = FontWeight.Medium,
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.End
@@ -708,7 +708,7 @@ private fun InlineNumberField(value: String, onValueChange: (String) -> Unit, wi
             .onFocusChanged { focused = it.isFocused }
             .drawBehind {
                 drawLine(
-                    color = if (focused) AppColors.Accent else MaterialTheme.colorScheme.outline,
+                    color = if (focused) AppColors.Accent else idleLineColor,
                     start = Offset(0f, size.height),
                     end = Offset(size.width, size.height),
                     strokeWidth = 1.dp.toPx()
@@ -813,7 +813,7 @@ private fun LogWeightSheet(currentWeightKg: Double?, onDismiss: () -> Unit, onSa
         }
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
-            Text("Log weight", style = MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp), fontWeight = FontWeight.Medium)
+            Text("Log weight", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(3.dp))
             Text(
                 "Today, ${formatDayMonth(logDateForNow())}",
@@ -832,8 +832,7 @@ private fun LogWeightSheet(currentWeightKg: Double?, onDismiss: () -> Unit, onSa
                     value = weightText,
                     onValueChange = { raw -> weightText = raw.filter { it.isDigit() || it == '.' }.take(6) },
                     singleLine = true,
-                    textStyle = MaterialTheme.typography.headlineMedium.copy(
-                        fontSize = 28.sp,
+                    textStyle = MaterialTheme.typography.headlineLarge.copy(
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurface
                     ),

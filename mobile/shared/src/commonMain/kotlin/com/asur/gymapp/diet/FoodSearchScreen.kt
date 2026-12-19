@@ -74,7 +74,7 @@ fun FoodSearchScreen(
                 modifier = Modifier.size(22.dp).clickable(onClick = exit)
             )
             Spacer(Modifier.width(14.dp))
-            Text("Search food", style = MaterialTheme.typography.titleLarge.copy(fontSize = 19.sp), fontWeight = FontWeight.Medium)
+            Text("Search food", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Medium)
         }
 
         Row(
@@ -193,7 +193,7 @@ private fun PortionPickerScreen(
             Spacer(Modifier.width(14.dp))
             Text(
                 food.description,
-                style = MaterialTheme.typography.titleLarge.copy(fontSize = 17.sp),
+                style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Medium,
                 maxLines = 2,
                 modifier = Modifier.weight(1f)
@@ -284,7 +284,7 @@ private fun ColumnScope.PortionListPicker(
     ) {
         Text(
             "Add to log",
-            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp),
+            style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Medium,
             color = if (valid) AppColors.OnAccent else AppColors.TextTertiary
         )
@@ -318,8 +318,7 @@ private fun ColumnScope.GramsEntryPicker(
             value = gramsText,
             onValueChange = { raw -> gramsText = sanitizeAmount(raw, maxLength = 6) },
             singleLine = true,
-            textStyle = MaterialTheme.typography.headlineMedium.copy(
-                fontSize = 28.sp,
+            textStyle = MaterialTheme.typography.headlineLarge.copy(
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurface
             ),
@@ -351,7 +350,7 @@ private fun ColumnScope.GramsEntryPicker(
     ) {
         Text(
             "Add to log",
-            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp),
+            style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Medium,
             color = if (valid) AppColors.OnAccent else AppColors.TextTertiary
         )

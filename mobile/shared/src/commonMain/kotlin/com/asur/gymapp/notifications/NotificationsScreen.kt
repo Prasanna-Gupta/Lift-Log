@@ -60,7 +60,7 @@ fun NotificationsScreen(
             Spacer(Modifier.width(14.dp))
             Text(
                 "Notifications",
-                style = MaterialTheme.typography.titleLarge.copy(fontSize = 19.sp),
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.weight(1f)
             )
@@ -140,7 +140,7 @@ private fun EmptyNotificationsMessage(
             )
         }
         Spacer(Modifier.height(16.dp))
-        Text(title, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp), fontWeight = FontWeight.Medium)
+        Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
         Spacer(Modifier.height(6.dp))
         Text(
             body,

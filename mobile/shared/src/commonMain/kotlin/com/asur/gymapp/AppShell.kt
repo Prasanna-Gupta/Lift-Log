@@ -130,7 +130,7 @@ private fun NavItem(
         Spacer(Modifier.height(3.dp))
         Text(
             label,
-            style = MaterialTheme.typography.labelMedium.copy(fontSize = 10.sp, letterSpacing = 0.sp),
+            style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp),
             color = color
         )
     }

@@ -64,7 +64,7 @@ fun DietLogScreen(
         Spacer(Modifier.height(4.dp))
         Text(
             "Today, ${formatDayMonth(state.date)}",
-            style = MaterialTheme.typography.titleLarge.copy(fontSize = 19.sp),
+            style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Medium
         )
         Spacer(Modifier.height(3.dp))
@@ -113,11 +113,11 @@ fun DietLogScreen(
                 } else {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("${totals.calories}", style = MaterialTheme.typography.displayLarge.copy(fontSize = 32.sp), fontWeight = FontWeight.Medium)
+                            Text("${totals.calories}", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Medium)
                             Text("calories today", style = MaterialTheme.typography.bodySmall, color = AppColors.TextTertiary)
                         }
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("${totals.proteinG.toInt()}g", style = MaterialTheme.typography.displayLarge.copy(fontSize = 32.sp), fontWeight = FontWeight.Medium)
+                            Text("${totals.proteinG.toInt()}g", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Medium)
                             Text("protein today", style = MaterialTheme.typography.bodySmall, color = AppColors.TextTertiary)
                         }
                     }
@@ -170,7 +170,7 @@ fun DietLogScreen(
                     modifier = Modifier.fillMaxWidth().padding(top = 40.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text("Couldn't load today's entries", style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp), fontWeight = FontWeight.Medium)
+                    Text("Couldn't load today's entries", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
                     Spacer(Modifier.height(6.dp))
                     Text(
                         entriesState.message,
@@ -239,7 +239,7 @@ fun DietLogScreen(
                         Icon(Icons.Filled.Restaurant, contentDescription = null, tint = AppColors.TextTertiary, modifier = Modifier.size(24.dp))
                     }
                     Spacer(Modifier.height(16.dp))
-                    Text("Nothing logged yet", style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp), fontWeight = FontWeight.Medium)
+                    Text("Nothing logged yet", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
                     Spacer(Modifier.height(6.dp))
                     Text(
                         "Search for a food to start tracking today.",

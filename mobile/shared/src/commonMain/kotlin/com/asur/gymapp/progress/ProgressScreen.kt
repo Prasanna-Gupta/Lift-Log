@@ -68,7 +68,7 @@ fun ProgressScreen(
             Spacer(Modifier.width(14.dp))
             Text(
                 "Progress",
-                style = MaterialTheme.typography.titleLarge.copy(fontSize = 19.sp),
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Medium
             )
         }
@@ -88,7 +88,7 @@ fun ProgressScreen(
                 ) {
                     Text(
                         "Couldn't load your progress",
-                        style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp),
+                        style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Medium
                     )
                     Spacer(Modifier.height(6.dp))
@@ -187,7 +187,7 @@ fun ProgressScreen(
                         Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.fillMaxWidth()) {
                             Text(
                                 formatThousands(rangeVolume),
-                                style = MaterialTheme.typography.displayLarge.copy(fontSize = 34.sp),
+                                style = MaterialTheme.typography.displaySmall,
                                 fontWeight = FontWeight.Medium
                             )
                             Spacer(Modifier.width(7.dp))
@@ -243,7 +243,7 @@ fun ProgressScreen(
                             Row(verticalAlignment = Alignment.Bottom) {
                                 Text(
                                     s.weightHistory.lastOrNull()?.second?.oneDecimal() ?: "—",
-                                    style = MaterialTheme.typography.displayLarge.copy(fontSize = 34.sp),
+                                    style = MaterialTheme.typography.displaySmall,
                                     fontWeight = FontWeight.Medium
                                 )
                                 Spacer(Modifier.width(7.dp))
@@ -318,7 +318,7 @@ fun ProgressScreen(
                         Spacer(Modifier.height(16.dp))
                         Text(
                             "No records yet",
-                            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp),
+                            style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Medium
                         )
                         Spacer(Modifier.height(6.dp))
@@ -361,7 +361,7 @@ fun ProgressScreen(
                             }
                             Text(
                                 "${pr.weight.oneDecimal()} kg",
-                                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp),
+                                style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Medium,
                                 color = MaterialTheme.colorScheme.primary
                             )
@@ -388,7 +388,7 @@ fun ProgressScreen(
 @Composable
 private fun MetricItem(modifier: Modifier = Modifier, value: String, label: String) {
     Column(modifier = modifier.padding(horizontal = 12.dp)) {
-        Text(value, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp), fontWeight = FontWeight.Medium)
+        Text(value, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
         Spacer(Modifier.height(2.dp))
         Text(label, style = MaterialTheme.typography.labelSmall)
     }

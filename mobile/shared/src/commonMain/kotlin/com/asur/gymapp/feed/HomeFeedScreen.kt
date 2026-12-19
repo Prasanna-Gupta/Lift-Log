@@ -116,7 +116,7 @@ fun HomeFeedScreen(
         ) {
             Text(
                 "Home",
-                style = MaterialTheme.typography.titleLarge.copy(fontSize = 21.sp),
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.weight(1f)
             )
@@ -402,7 +402,7 @@ private fun NoGroupsEmptyState(onCreateOrJoin: () -> Unit) {
             Icon(Icons.Filled.Groups, contentDescription = null, tint = AppColors.TextTertiary, modifier = Modifier.size(26.dp))
         }
         Spacer(Modifier.height(18.dp))
-        Text("No groups yet", style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp), fontWeight = FontWeight.Medium)
+        Text("No groups yet", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
         Spacer(Modifier.height(7.dp))
         Text(
             "Create a group or join one with a code to see your crew's activity and leaderboard.",
@@ -521,7 +521,7 @@ private fun GroupSheet(onDismiss: () -> Unit, onGroupReady: (GroupRow) -> Unit) 
 
             when (step) {
                 GroupSheetStep.MENU -> {
-                    Text("Groups", style = MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp), fontWeight = FontWeight.Medium)
+                    Text("Groups", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
                     Spacer(Modifier.height(3.dp))
                     Text(
                         "Create a new group or join one with a code",
@@ -544,7 +544,7 @@ private fun GroupSheet(onDismiss: () -> Unit, onGroupReady: (GroupRow) -> Unit) 
                 }
 
                 GroupSheetStep.CREATE -> {
-                    Text("Create a group", style = MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp), fontWeight = FontWeight.Medium)
+                    Text("Create a group", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
                     Spacer(Modifier.height(18.dp))
                     SheetTextField(value = nameText, onValueChange = { nameText = it }, placeholder = "Group name")
                     error?.let {
@@ -580,7 +580,7 @@ private fun GroupSheet(onDismiss: () -> Unit, onGroupReady: (GroupRow) -> Unit) 
                     var copied by remember { mutableStateOf(false) }
                     val group = createdGroup!!
 
-                    Text("Group created", style = MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp), fontWeight = FontWeight.Medium)
+                    Text("Group created", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
                     Spacer(Modifier.height(3.dp))
                     Text(
                         "Share this code to invite people to \"${group.name}\"",
@@ -598,7 +598,7 @@ private fun GroupSheet(onDismiss: () -> Unit, onGroupReady: (GroupRow) -> Unit) 
                     ) {
                         Text(
                             group.invite_code,
-                            style = MaterialTheme.typography.headlineMedium.copy(fontSize = 28.sp, letterSpacing = 4.sp),
+                            style = MaterialTheme.typography.headlineLarge.copy(letterSpacing = 4.sp),
                             fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -640,7 +640,7 @@ private fun GroupSheet(onDismiss: () -> Unit, onGroupReady: (GroupRow) -> Unit) 
                 }
 
                 GroupSheetStep.JOIN -> {
-                    Text("Join with a code", style = MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp), fontWeight = FontWeight.Medium)
+                    Text("Join with a code", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
                     Spacer(Modifier.height(18.dp))
                     SheetTextField(
                         value = codeText,
@@ -911,7 +911,7 @@ private fun GroupStatusRow(members: List<Pair<UserProfileRow, Boolean>>, modifie
                             modifier = Modifier.size(18.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text("✓", color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.labelMedium.copy(fontSize = 10.sp))
+                            Text("✓", color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.labelSmall)
                         }
                     }
                 }
@@ -944,7 +944,7 @@ private fun InviteSheet(group: GroupRow, onDismiss: () -> Unit) {
         }
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
-            Text("Invite to ${group.name}", style = MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp), fontWeight = FontWeight.Medium)
+            Text("Invite to ${group.name}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(3.dp))
             Text(
                 "Share this code — anyone with it can join",
@@ -962,7 +962,7 @@ private fun InviteSheet(group: GroupRow, onDismiss: () -> Unit) {
             ) {
                 Text(
                     group.invite_code,
-                    style = MaterialTheme.typography.headlineMedium.copy(fontSize = 28.sp, letterSpacing = 4.sp),
+                    style = MaterialTheme.typography.headlineLarge.copy(letterSpacing = 4.sp),
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.primary
                 )

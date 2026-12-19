@@ -75,7 +75,7 @@ fun WorkoutDetailScreen(
             Column {
                 Text(
                     workout.title ?: "Workout",
-                    style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp),
+                    style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Medium
                 )
                 Text(
@@ -167,7 +167,7 @@ fun DietDetailScreen(
                 Column {
                     Text(
                         log.meal_label ?: "Entry",
-                        style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp),
+                        style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Medium
                     )
                     Text(

@@ -143,7 +143,7 @@ fun ProgressPhotosScreen(
             Spacer(Modifier.width(14.dp))
             Text(
                 "Progress photos",
-                style = MaterialTheme.typography.titleLarge.copy(fontSize = 19.sp),
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.weight(1f)
             )
@@ -194,7 +194,7 @@ fun ProgressPhotosScreen(
             ) {
                 Text(
                     "Couldn't load your photos",
-                    style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp),
+                    style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Medium
                 )
                 Spacer(Modifier.height(7.dp))
@@ -227,7 +227,7 @@ fun ProgressPhotosScreen(
                 Spacer(Modifier.height(18.dp))
                 Text(
                     "Start your photo timeline",
-                    style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp),
+                    style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Medium
                 )
                 Spacer(Modifier.height(7.dp))

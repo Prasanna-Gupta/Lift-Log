@@ -197,7 +197,7 @@ fun OnboardingScreen(
 private fun StepHeader(text: String) {
     Text(
         text,
-        style = MaterialTheme.typography.headlineMedium.copy(fontSize = 26.sp),
+        style = MaterialTheme.typography.headlineMedium,
         fontWeight = FontWeight.Medium,
         textAlign = TextAlign.Center,
         modifier = Modifier.fillMaxWidth()
@@ -255,7 +255,7 @@ private fun GenderCard(symbol: String, label: String, selected: Boolean, onClick
             .padding(vertical = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(symbol, style = MaterialTheme.typography.headlineMedium.copy(fontSize = 26.sp), color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(symbol, style = MaterialTheme.typography.headlineMedium, color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(6.dp))
         Text(label, style = MaterialTheme.typography.bodyMedium, color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
     }

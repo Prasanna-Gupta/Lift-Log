@@ -86,7 +86,7 @@ fun LoginScreen(onLoggedIn: () -> Unit) {
                     modifier = Modifier.size(20.dp)
                 )
             } else {
-                Text("Continue with Google", style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp), fontWeight = FontWeight.Medium)
+                Text("Continue with Google", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium)
             }
         }
 
