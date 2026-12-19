@@ -36,3 +36,36 @@ fun ageLabel(dateOfBirth: String?, today: LocalDate): String {
     val dob = dateOfBirth?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: return "—"
     return ageFromDob(dob, today).toString()
 }
+
+/** Up to two initials for the avatar placeholder: "Prasanna Gupta" -> "PG". */
+fun initialsFor(name: String?): String {
+    val words = name.orEmpty().trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+    if (words.isEmpty()) return "?"
+    val letters = if (words.size == 1) words[0].take(1) else "${words.first().first()}${words.last().first()}"
+    return letters.uppercase()
+}
+
+/** The short name on an activity option: "Moderate". */
+fun ActivityLevel.title(): String = when (this) {
+    ActivityLevel.SEDENTARY -> "Sedentary"
+    ActivityLevel.LIGHT -> "Light"
+    ActivityLevel.MODERATE -> "Moderate"
+    ActivityLevel.ACTIVE -> "Active"
+    ActivityLevel.VERY_ACTIVE -> "Very active"
+}
+
+/** The line under an activity option: "3–5 days a week". */
+fun ActivityLevel.detail(): String = when (this) {
+    ActivityLevel.SEDENTARY -> "Little or no exercise"
+    ActivityLevel.LIGHT -> "1–3 days a week"
+    ActivityLevel.MODERATE -> "3–5 days a week"
+    ActivityLevel.ACTIVE -> "6–7 days a week"
+    ActivityLevel.VERY_ACTIVE -> "Physical job plus training"
+}
+
+/** The one-word goal for the three-way switch: "Cut", "Maintain", "Bulk". */
+fun Goal.shortName(): String = when (this) {
+    Goal.CUT -> "Cut"
+    Goal.MAINTAIN -> "Maintain"
+    Goal.BULK -> "Bulk"
+}

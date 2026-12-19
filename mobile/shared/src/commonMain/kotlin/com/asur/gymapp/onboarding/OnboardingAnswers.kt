@@ -2,6 +2,9 @@ package com.asur.gymapp.onboarding
 
 import com.asur.gymapp.core.ActivityLevel
 import com.asur.gymapp.core.Goal
+import com.asur.gymapp.core.NutritionTargets
+import com.asur.gymapp.core.ageFromDob
+import com.asur.gymapp.core.calculateTargets
 
 import kotlinx.datetime.LocalDate
 
@@ -22,8 +25,9 @@ fun daysInMonth(monthIndex: Int, year: Int): Int = when (monthIndex) {
 data class OnboardingAnswers(
     val weightKg: Double = 70.0,
     val heightCm: Double = 170.0,
-    val dobDay: Int = 1,
-    val dobMonthIndex: Int = 0,
+    // Mid-year, so the day and month wheels open with options above and below.
+    val dobDay: Int = 15,
+    val dobMonthIndex: Int = 5,
     val dobYear: Int,
     val gender: String? = null,
     val activityLevel: ActivityLevel? = null,
@@ -53,6 +57,25 @@ data class OnboardingAnswers(
     }
 
     val isComplete: Boolean get() = gender != null && activityLevel != null && goal != null
+
+    /**
+     * The daily targets these answers lead to, for the review step. Null until
+     * every choice is made. Uses the same formula the diet log uses, so the
+     * number shown here is the one the user will see afterwards.
+     */
+    fun estimatedTargets(today: LocalDate): NutritionTargets? {
+        val g = gender ?: return null
+        val activity = activityLevel ?: return null
+        val gl = goal ?: return null
+        return calculateTargets(
+            weightKg = weightKg,
+            heightCm = heightCm,
+            age = ageFromDob(dateOfBirth, today),
+            isMale = g == "male",
+            activityLevel = activity,
+            goal = gl,
+        )
+    }
 
     companion object {
         /** Defaults to someone aged 25, as the screen always has. */

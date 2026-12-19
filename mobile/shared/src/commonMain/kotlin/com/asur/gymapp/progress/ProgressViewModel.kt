@@ -12,7 +12,9 @@ import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
+import com.asur.gymapp.core.formatDayMonth
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.math.roundToInt
 
 enum class ProgressRange(val label: String) {
     WEEK("Week"), MONTH("Month"), ALL("All time")
@@ -97,4 +99,40 @@ fun weightsInRange(summary: ProgressSummary, range: ProgressRange): List<Pair<Lo
         ProgressRange.ALL -> return summary.weightHistory
     }
     return summary.weightHistory.filter { it.first >= cutoff }
+}
+
+/**
+ * The chip on the body weight card: "−0.6 kg this week", "+0.4 kg this month",
+ * "−0.9 kg since Sep 14". Null with fewer than two weigh-ins, since there's no
+ * change to show.
+ */
+fun weightChangeLabel(points: List<Pair<LocalDate, Double>>, range: ProgressRange): String? {
+    if (points.size < 2) return null
+    val tenths = ((points.last().second - points.first().second) * 10).roundToInt()
+    val period = when (range) {
+        ProgressRange.WEEK -> "this week"
+        ProgressRange.MONTH -> "this month"
+        ProgressRange.ALL -> "since ${formatDayMonth(points.first().first.toString())}"
+    }
+    if (tenths == 0) return "No change $period"
+    val sign = if (tenths > 0) "+" else "−"
+    val abs = kotlin.math.abs(tenths)
+    return "$sign${abs / 10}.${abs % 10} kg $period"
+}
+
+/** True when the record was set in the summary's current week, for the NEW badge. */
+fun isNewThisWeek(pr: ExercisePR, today: LocalDate): Boolean =
+    pr.achievedOn?.let { it >= startOfWeek(today) && it <= today } ?: false
+
+/** Short volume for the label over a bar: "850", "1.5k", "21k". */
+fun compactVolume(kg: Double): String {
+    val n = kg.roundToInt()
+    return when {
+        n < 1000 -> n.toString()
+        n < 10_000 -> {
+            val tenths = (n + 50) / 100
+            if (tenths % 10 == 0) "${tenths / 10}k" else "${tenths / 10}.${tenths % 10}k"
+        }
+        else -> "${(n + 500) / 1000}k"
+    }
 }

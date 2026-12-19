@@ -1,5 +1,7 @@
 package com.asur.gymapp.progress
 
+import com.asur.gymapp.ui.ErrorState
+import com.asur.gymapp.ui.LoadingState
 import com.asur.gymapp.core.formatDayMonth
 import com.asur.gymapp.core.formatMonthYear
 import com.asur.gymapp.core.oneDecimal
@@ -143,7 +145,7 @@ fun ProgressPhotosScreen(
             Spacer(Modifier.width(14.dp))
             Text(
                 "Progress photos",
-                style = MaterialTheme.typography.titleLarge.copy(fontSize = 19.sp),
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.weight(1f)
             )
@@ -184,29 +186,9 @@ fun ProgressPhotosScreen(
 
         val loadError = state.loadError
         if (state.loading) {
-            Box(modifier = Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-            }
+            LoadingState()
         } else if (loadError != null) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 40.dp, vertical = 48.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(
-                    "Couldn't load your photos",
-                    style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp),
-                    fontWeight = FontWeight.Medium
-                )
-                Spacer(Modifier.height(7.dp))
-                Text(
-                    loadError,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
-                )
-                Spacer(Modifier.height(12.dp))
-                TextButton(onClick = viewModel::load) { Text("Try again", color = MaterialTheme.colorScheme.primary) }
-            }
+            ErrorState(title = "Couldn't load your photos", message = loadError, onRetry = viewModel::load)
         } else if (photos.isEmpty()) {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 40.dp, vertical = 48.dp),
@@ -227,7 +209,7 @@ fun ProgressPhotosScreen(
                 Spacer(Modifier.height(18.dp))
                 Text(
                     "Start your photo timeline",
-                    style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp),
+                    style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Medium
                 )
                 Spacer(Modifier.height(7.dp))

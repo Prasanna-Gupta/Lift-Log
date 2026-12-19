@@ -96,4 +96,26 @@ class FoodPortionMathTest {
         assertEquals("1.5", formatAmount(1.5))
         assertEquals("150", formatAmount(150.0))
     }
+
+    @Test
+    fun entryLabelSplitsNameAndPortion() {
+        assertEquals("Banana" to "2 × medium", splitEntryLabel("Banana (2 × medium)"))
+        assertEquals("Rice, cooked" to "150g", splitEntryLabel("Rice, cooked (150g)"))
+        assertEquals("Oats (rolled)" to "1 × cup", splitEntryLabel("Oats (rolled) (1 × cup)"))
+        assertEquals("Protein shake" to null, splitEntryLabel("Protein shake"))
+        assertEquals("Entry" to null, splitEntryLabel(null))
+        assertEquals("Entry" to null, splitEntryLabel("  "))
+    }
+
+    @Test
+    fun quantityStepperStepsByOneAndBottomsOutAtAHalf() {
+        assertEquals(2.0, stepQuantity(1.0, up = true))
+        assertEquals(1.0, stepQuantity(0.5, up = true))
+        assertEquals(2.0, stepQuantity(1.5, up = true))
+        assertEquals(1.0, stepQuantity(2.0, up = false))
+        assertEquals(2.0, stepQuantity(2.5, up = false))
+        assertEquals(0.5, stepQuantity(1.0, up = false))
+        assertEquals(0.5, stepQuantity(0.5, up = false))
+        assertEquals(2.0, stepQuantity(null, up = true))
+    }
 }

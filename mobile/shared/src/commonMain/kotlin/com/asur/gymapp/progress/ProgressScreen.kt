@@ -4,18 +4,23 @@ import com.asur.gymapp.core.formatDayMonth
 import com.asur.gymapp.core.formatThousands
 import com.asur.gymapp.core.oneDecimal
 import com.asur.gymapp.ui.AppColors
+import com.asur.gymapp.ui.ErrorState
+import com.asur.gymapp.ui.LoadingState
+import com.asur.gymapp.ui.Radius
+import com.asur.gymapp.ui.Spacing
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -24,10 +29,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.datetime.LocalDate
@@ -55,57 +60,28 @@ fun ProgressScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-
         Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 18.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = Spacing.xs, end = Spacing.screen, top = Spacing.sm, bottom = Spacing.xs),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = "Back",
-                modifier = Modifier.size(22.dp).clickable(onClick = onBack)
-            )
-            Spacer(Modifier.width(14.dp))
-            Text(
-                "Progress",
-                style = MaterialTheme.typography.titleLarge.copy(fontSize = 19.sp),
-                fontWeight = FontWeight.Medium
-            )
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", modifier = Modifier.size(22.dp))
+            }
+            Text("Progress", style = MaterialTheme.typography.titleLarge)
         }
 
         val s = when (content) {
             is ProgressContent.Loading -> {
-                Box(modifier = Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-                }
+                LoadingState()
                 return@Column
             }
             is ProgressContent.Failed -> {
                 // This used to be an uncaught fetch: offline, the app crashed.
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 40.dp, vertical = 48.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        "Couldn't load your progress",
-                        style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp),
-                        fontWeight = FontWeight.Medium
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        content.message,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    TextButton(onClick = viewModel::load) { Text("Try again", color = MaterialTheme.colorScheme.primary) }
-                }
+                ErrorState(title = "Couldn't load your progress", message = content.message, onRetry = viewModel::load)
                 return@Column
             }
             is ProgressContent.Loaded -> content.summary
         }
-        val maxRM = s.prs.maxOfOrNull { it.weight } ?: 1.0
 
         val rangeVolume = when (range) {
             ProgressRange.WEEK -> s.volumeThisWeek
@@ -120,264 +96,174 @@ fun ProgressScreen(
         val deltaPercent = if (range == ProgressRange.WEEK && s.volumeLastWeek > 0.0) {
             ((s.volumeThisWeek - s.volumeLastWeek) / s.volumeLastWeek * 100).toInt()
         } else null
+        val weights = remember(s, range) { weightsInRange(s, range) }
+        val maxPr = s.prs.maxOfOrNull { it.weight }?.takeIf { it > 0 } ?: 1.0
 
         LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp),
-            contentPadding = PaddingValues(bottom = 24.dp)
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = Spacing.screen, end = Spacing.screen, top = Spacing.sm, bottom = Spacing.xxxl)
         ) {
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.surface)
-                        .padding(3.dp)
-                ) {
-                    ProgressRange.entries.forEach { r ->
-                        val active = r == range
-                        Box(
-                            modifier = Modifier.weight(1f)
-                                .clip(RoundedCornerShape(9.dp))
-                                .background(if (active) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
-                                .clickable { viewModel.onRangeSelected(r) }
-                                .padding(vertical = 8.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                r.label,
-                                style = MaterialTheme.typography.bodySmall,
-                                fontWeight = if (active) FontWeight.Medium else FontWeight.Normal,
-                                color = if (active) MaterialTheme.colorScheme.onSurface
-                                else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+            item(key = "range", contentType = "range") {
+                RangeSwitch(selected = range, onSelect = viewModel::onRangeSelected)
+                Spacer(Modifier.height(Spacing.md))
+            }
+
+            item(key = "volume", contentType = "card") {
+                ProgressCard(modifier = Modifier.padding(bottom = Spacing.md)) {
+                    CardHeadline(
+                        label = when (range) {
+                            ProgressRange.WEEK -> "VOLUME THIS WEEK"
+                            ProgressRange.MONTH -> "VOLUME THIS MONTH"
+                            ProgressRange.ALL -> "VOLUME ALL TIME"
+                        },
+                        aside = when (range) {
+                            ProgressRange.WEEK -> "by day"
+                            ProgressRange.MONTH -> "by week"
+                            ProgressRange.ALL -> "by month"
+                        },
+                        value = formatThousands(rangeVolume),
+                        unit = "kg",
+                        chip = deltaPercent?.let { (if (it >= 0) "+" else "") + "$it% vs last week" }
+                    )
+                    val (bars, labels, highlight) = when (range) {
+                        ProgressRange.WEEK -> {
+                            // The summary's own day, not the clock's, so the bars
+                            // can't disagree with the totals above them.
+                            val week = weekChartBars(s)
+                            Triple(week, week.map { dayInitial(it.first) }, s.today.dayOfWeek.isoDayNumber - 1)
                         }
+                        ProgressRange.MONTH -> Triple(
+                            s.weeklyVolumeThisMonth,
+                            s.weeklyVolumeThisMonth.indices.map { "W${it + 1}" },
+                            s.weeklyVolumeThisMonth.lastIndex
+                        )
+                        ProgressRange.ALL -> Triple(
+                            s.monthlyVolumeAllTime,
+                            s.monthlyVolumeAllTime.map { monthShort(it.first.month.number) },
+                            s.monthlyVolumeAllTime.lastIndex
+                        )
+                    }
+                    val empty = bars.all { it.second <= 0.0 }
+                    Spacer(Modifier.height(Spacing.lg))
+                    VolumeBarChart(bars = bars, labels = labels, highlightIndex = highlight, height = if (empty) 56.dp else 96.dp)
+                    if (empty) {
+                        Spacer(Modifier.height(14.dp))
+                        Text(
+                            when (range) {
+                                ProgressRange.WEEK ->
+                                    if (s.volumeLastWeek > 0) "No workouts yet this week. Last week you lifted ${formatThousands(s.volumeLastWeek)} kg."
+                                    else "No workouts yet this week."
+                                ProgressRange.MONTH -> "No workouts yet this month."
+                                ProgressRange.ALL -> "Log a workout and your volume shows up here."
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = AppColors.OnAccentContainer,
+                            modifier = Modifier.fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(AppColors.AccentContainerDim)
+                                .padding(Spacing.md)
+                        )
                     }
                 }
+            }
 
-                Spacer(Modifier.height(18.dp))
+            item(key = "stats", contentType = "stats") {
+                Row(modifier = Modifier.padding(bottom = Spacing.md), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    StatTile(rangeWorkouts?.toString() ?: "${s.prs.size}", if (rangeWorkouts != null) "workouts" else "exercises", Modifier.weight(1f))
+                    StatTile("${s.prsSetThisWeek}", "PRs this week", Modifier.weight(1f))
+                    StatTile(s.prs.firstOrNull()?.let { "${trimKg(it.weight)} kg" } ?: "—", "best lift", Modifier.weight(1f))
+                }
+            }
 
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                ) {
-                    Column(modifier = Modifier.fillMaxWidth().padding(18.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.Bottom
+            item(key = "weight", contentType = "card") {
+                ProgressCard(modifier = Modifier.padding(bottom = Spacing.md)) {
+                    val latest = s.weightHistory.lastOrNull()
+                    CardHeadline(
+                        label = "BODY WEIGHT",
+                        // When the range has no weigh-ins, say how old the number is.
+                        aside = if (latest != null && weights.isEmpty()) "last ${formatDayMonth(latest.first.toString())}" else null,
+                        value = latest?.second?.oneDecimal() ?: "—",
+                        unit = "kg",
+                        chip = weightChangeLabel(weights, range)
+                    )
+                    Spacer(Modifier.height(Spacing.lg))
+                    if (weights.size >= 2) {
+                        WeightTrendChart(points = weights)
+                    } else {
+                        val shape = RoundedCornerShape(12.dp)
+                        Column(
+                            modifier = Modifier.fillMaxWidth()
+                                .clip(shape)
+                                .border(1.dp, AppColors.AccentContainer, shape)
+                                .padding(Spacing.md),
+                            horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
-                                when (range) {
-                                    ProgressRange.WEEK -> "Volume this week"
-                                    ProgressRange.MONTH -> "Volume this month"
-                                    ProgressRange.ALL -> "Volume all time"
+                                when {
+                                    weights.isEmpty() -> when (range) {
+                                        ProgressRange.WEEK -> "No weigh-ins this week."
+                                        ProgressRange.MONTH -> "No weigh-ins this month."
+                                        ProgressRange.ALL -> "No weigh-ins yet."
+                                    }
+                                    else -> "Only one weigh-in so far."
                                 },
-                                style = MaterialTheme.typography.labelSmall
-                            )
-                            Text(
-                                when (range) {
-                                    ProgressRange.WEEK -> "by day"
-                                    ProgressRange.MONTH -> "by week"
-                                    ProgressRange.ALL -> "by month"
-                                },
-                                style = MaterialTheme.typography.labelSmall
-                            )
-                        }
-                        Spacer(Modifier.height(6.dp))
-                        Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.fillMaxWidth()) {
-                            Text(
-                                formatThousands(rangeVolume),
-                                style = MaterialTheme.typography.displayLarge.copy(fontSize = 34.sp),
-                                fontWeight = FontWeight.Medium
-                            )
-                            Spacer(Modifier.width(7.dp))
-                            Text(
-                                "kg",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(bottom = 4.dp)
+                                textAlign = TextAlign.Center
                             )
-                            Spacer(Modifier.weight(1f))
-                            if (deltaPercent != null) {
-                                Text(
-                                    (if (deltaPercent >= 0) "+" else "") + "$deltaPercent% vs last week",
-                                    style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp),
-                                    color = if (deltaPercent >= 0) MaterialTheme.colorScheme.primary
-                                    else AppColors.TextTertiary,
-                                    modifier = Modifier.padding(bottom = 5.dp)
-                                )
-                            }
-                        }
-
-                        Spacer(Modifier.height(18.dp))
-                        when (range) {
-                            ProgressRange.WEEK -> VolumeBarChart(
-                                // The summary's own day, not the clock's, so the
-                                // bars can't disagree with the totals above them.
-                                bars = weekChartBars(s),
-                                labelFor = { it.dayOfWeek.name.take(1) },
-                                highlightIndex = s.today.dayOfWeek.isoDayNumber - 1
-                            )
-                            ProgressRange.MONTH -> VolumeBarChart(
-                                bars = s.weeklyVolumeThisMonth,
-                                labelFor = { d -> "W${s.weeklyVolumeThisMonth.indexOfFirst { it.first == d } + 1}" },
-                                highlightIndex = s.weeklyVolumeThisMonth.lastIndex
-                            )
-                            ProgressRange.ALL -> VolumeBarChart(
-                                bars = s.monthlyVolumeAllTime,
-                                labelFor = { monthInitial(it.month.number) },
-                                highlightIndex = s.monthlyVolumeAllTime.lastIndex
+                            Text(
+                                "Log your weight on Profile to see a trend.",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = AppColors.TextTertiary,
+                                textAlign = TextAlign.Center
                             )
                         }
                     }
-
-                    Spacer(Modifier.height(18.dp))
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.large,
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                    ) {
-                        Column(modifier = Modifier.fillMaxWidth().padding(18.dp)) {
-                            Text("Body weight", style = MaterialTheme.typography.labelSmall)
-                            Spacer(Modifier.height(6.dp))
-                            Row(verticalAlignment = Alignment.Bottom) {
-                                Text(
-                                    s.weightHistory.lastOrNull()?.second?.oneDecimal() ?: "—",
-                                    style = MaterialTheme.typography.displayLarge.copy(fontSize = 34.sp),
-                                    fontWeight = FontWeight.Medium
-                                )
-                                Spacer(Modifier.width(7.dp))
-                                Text(
-                                    "kg",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(bottom = 4.dp)
-                                )
-                            }
-                            Spacer(Modifier.height(18.dp))
-                            val filteredWeights = remember(s, range) { weightsInRange(s, range) }
-                            WeightTrendChart(points = filteredWeights)
-                        }
-                    }
                 }
+            }
 
-                Spacer(Modifier.height(18.dp))
-
+            item(key = "pr-label", contentType = "label") {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    MetricItem(
-                        Modifier.weight(1f),
-                        rangeWorkouts?.toString() ?: "${s.prs.size}",
-                        if (rangeWorkouts != null) "workouts" else "exercises"
-                    )
-                    MetricDivider()
-                    MetricItem(Modifier.weight(1f), "${s.prsSetThisWeek}", "PRs this week")
-                    MetricDivider()
-                    MetricItem(
-                        Modifier.weight(1f),
-                        s.prs.firstOrNull()?.let { "${it.weight.oneDecimal()} kg" } ?: "—",
-                        "best lift"
-                    )
-                }
-
-                Spacer(Modifier.height(28.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                    modifier = Modifier.fillMaxWidth().padding(start = 2.dp, top = Spacing.sm, bottom = Spacing.sm),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.Bottom
                 ) {
                     Text("PERSONAL RECORDS", style = MaterialTheme.typography.labelSmall)
                     if (s.prs.isNotEmpty()) {
-                        Text("max lift", style = MaterialTheme.typography.bodySmall, color = AppColors.TextTertiary)
+                        Text(if (s.prs.size == 1) "1 lift" else "${s.prs.size} lifts", style = MaterialTheme.typography.bodySmall)
                     }
                 }
-                Spacer(Modifier.height(6.dp))
             }
 
             if (s.prs.isEmpty()) {
-                item {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(top = 40.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Box(
-                            modifier = Modifier.size(56.dp).clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.surface),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                Icons.Filled.FitnessCenter,
-                                contentDescription = null,
-                                tint = AppColors.TextTertiary,
-                                modifier = Modifier.size(24.dp)
+                item(key = "pr-empty", contentType = "state") {
+                    ProgressCard {
+                        Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(Icons.Filled.FitnessCenter, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+                            Spacer(Modifier.height(Spacing.sm))
+                            Text("No records yet", style = MaterialTheme.typography.titleSmall)
+                            Spacer(Modifier.height(Spacing.xs))
+                            Text(
+                                "Log a few weighted sets and your best lifts show up here.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center
                             )
                         }
-                        Spacer(Modifier.height(16.dp))
-                        Text(
-                            "No records yet",
-                            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp),
-                            fontWeight = FontWeight.Medium
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            "Log a few weighted sets and your best lifts show up here.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center
-                        )
                     }
                 }
             } else {
-                itemsIndexed(s.prs) { index, pr ->
-                    val target = (pr.weight / maxRM).toFloat().coerceIn(0.04f, 1f)
-                    val fraction by animateFloatAsState(
-                        targetValue = target,
-                        animationSpec = tween(durationMillis = 600),
-                        label = "prBar"
-                    )
-                    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(top = 15.dp, bottom = 11.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    pr.exerciseName,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Medium
-                                )
-                                Spacer(Modifier.height(2.dp))
-                                Text(
-                                    buildString {
-                                        append(if (pr.reps == 1) "1 rep" else "${pr.reps} reps")
-                                        pr.achievedOn?.let { append("  ·  ${formatDayMonth(it.toString())}") }
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = AppColors.TextTertiary
-                                )
-                            }
-                            Text(
-                                "${pr.weight.oneDecimal()} kg",
-                                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp),
-                                fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                        Box(
-                            modifier = Modifier.fillMaxWidth().height(2.dp)
-                                .clip(RoundedCornerShape(1.dp))
-                                .background(AppColors.Divider)
-                        ) {
-                            Box(
-                                modifier = Modifier.fillMaxWidth(fraction).fillMaxHeight()
-                                    .clip(RoundedCornerShape(1.dp))
-                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))
-                            )
-                        }
-                        if (index < s.prs.lastIndex) Spacer(Modifier.height(2.dp))
+                // One grouped card: rows are clipped top/bottom by position.
+                itemsIndexed(s.prs, contentType = { _, _ -> "pr" }) { index, pr ->
+                    val top = if (index == 0) Radius.card else 0.dp
+                    val bottom = if (index == s.prs.lastIndex) Radius.card else 0.dp
+                    Column(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom))
+                            .background(MaterialTheme.colorScheme.surface)
+                    ) {
+                        if (index > 0) HorizontalDivider(color = AppColors.Divider)
+                        PrRow(pr = pr, isNew = isNewThisWeek(pr, s.today), fraction = (pr.weight / maxPr).toFloat())
                     }
                 }
             }
@@ -386,49 +272,147 @@ fun ProgressScreen(
 }
 
 @Composable
-private fun MetricItem(modifier: Modifier = Modifier, value: String, label: String) {
-    Column(modifier = modifier.padding(horizontal = 12.dp)) {
-        Text(value, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp), fontWeight = FontWeight.Medium)
-        Spacer(Modifier.height(2.dp))
-        Text(label, style = MaterialTheme.typography.labelSmall)
+private fun RangeSwitch(selected: ProgressRange, onSelect: (ProgressRange) -> Unit) {
+    val shape = RoundedCornerShape(Radius.control)
+    Row(
+        modifier = Modifier.fillMaxWidth()
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, AppColors.Divider, shape)
+            .padding(Spacing.xs),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
+    ) {
+        ProgressRange.entries.forEach { r ->
+            val active = r == selected
+            Box(
+                modifier = Modifier.weight(1f)
+                    .heightIn(min = 34.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(if (active) AppColors.AccentContainer else Color.Transparent)
+                    .clickable { onSelect(r) },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    r.label,
+                    style = if (active) MaterialTheme.typography.labelLarge else MaterialTheme.typography.bodyMedium,
+                    color = if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
     }
 }
 
 @Composable
-private fun MetricDivider() {
-    Box(modifier = Modifier.width(1.dp).height(26.dp).background(AppColors.Divider))
+private fun ProgressCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val shape = RoundedCornerShape(20.dp)
+    Column(
+        modifier = modifier.fillMaxWidth()
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, AppColors.Divider, shape)
+            .padding(Spacing.lg),
+        content = content
+    )
+}
+
+/** Small caps label, a big number with its unit, and an optional chip on the right. */
+@Composable
+private fun CardHeadline(label: String, aside: String?, value: String, unit: String, chip: String?) {
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
+        aside?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = AppColors.TextTertiary) }
+    }
+    Spacer(Modifier.height(Spacing.xs))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(value, style = MaterialTheme.typography.displaySmall)
+        Spacer(Modifier.width(6.dp))
+        Text(unit, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.weight(1f))
+        chip?.let {
+            Text(
+                it,
+                style = MaterialTheme.typography.labelMedium,
+                color = AppColors.OnAccentContainer,
+                maxLines = 1,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(Radius.chip))
+                    .background(AppColors.AccentContainer)
+                    .padding(horizontal = Spacing.sm, vertical = Spacing.xs)
+            )
+        }
+    }
+}
+
+@Composable
+private fun StatTile(value: String, label: String, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(Radius.card)
+    Column(
+        modifier = modifier
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, AppColors.Divider, shape)
+            .padding(Spacing.md)
+    ) {
+        Text(value, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.height(2.dp))
+        Text(label, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
 }
 
 @Composable
 private fun VolumeBarChart(
     bars: List<Pair<LocalDate, Double>>,
-    labelFor: (LocalDate) -> String,
-    highlightIndex: Int
+    labels: List<String>,
+    highlightIndex: Int,
+    height: Dp,
 ) {
     if (bars.isEmpty()) return
     val maxVolume = bars.maxOf { it.second }
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
-            modifier = Modifier.fillMaxWidth().height(64.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.fillMaxWidth().height(height),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
             verticalAlignment = Alignment.Bottom
         ) {
             bars.forEachIndexed { i, (_, v) ->
-                val target = if (maxVolume > 0) (v / maxVolume).toFloat() else 0f
+                val target = when {
+                    v <= 0.0 || maxVolume <= 0.0 -> 0f
+                    else -> (v / maxVolume).toFloat()
+                }
                 val animated by animateFloatAsState(
-                    targetValue = target.coerceAtLeast(if (v > 0) 0.08f else 0.03f),
+                    targetValue = target,
                     animationSpec = tween(durationMillis = 500),
                     label = "bar$i"
                 )
-                Box(modifier = Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.BottomCenter) {
+                val highlighted = i == highlightIndex && v > 0.0
+                Column(
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    verticalArrangement = Arrangement.Bottom,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    // Every column reserves the label's height, so all bars share
+                    // one scale; only the highlighted bar shows its value.
+                    Text(
+                        if (highlighted) compactVolume(v) else "",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = AppColors.OnAccentContainer,
+                        maxLines = 1
+                    )
+                    Spacer(Modifier.height(Spacing.xs))
+                    // Empty days keep a short stub so the axis still reads as a week.
+                    val barModifier = if (v > 0.0) {
+                        Modifier.fillMaxHeight(animated.coerceIn(0.1f, 1f))
+                    } else {
+                        Modifier.height(6.dp)
+                    }
                     Box(
                         modifier = Modifier.fillMaxWidth()
-                            .fillMaxHeight(animated)
-                            .clip(RoundedCornerShape(4.dp))
+                            .then(barModifier)
+                            .clip(RoundedCornerShape(6.dp))
                             .background(
                                 when {
                                     v <= 0.0 -> AppColors.HeatEmpty
-                                    i == highlightIndex -> MaterialTheme.colorScheme.primary
+                                    highlighted -> MaterialTheme.colorScheme.primary
                                     else -> AppColors.HeatLow
                                 }
                             )
@@ -436,15 +420,17 @@ private fun VolumeBarChart(
                 }
             }
         }
-        Spacer(Modifier.height(7.dp))
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            bars.forEachIndexed { i, (d, _) ->
+        Spacer(Modifier.height(Spacing.sm))
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            labels.forEachIndexed { i, label ->
+                val highlighted = i == highlightIndex
                 Text(
-                    labelFor(d),
-                    style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp),
-                    color = if (i == highlightIndex) MaterialTheme.colorScheme.primary
-                    else AppColors.TextTertiary,
+                    label,
+                    style = if (highlighted) MaterialTheme.typography.labelLarge.copy(fontSize = MaterialTheme.typography.labelMedium.fontSize)
+                    else MaterialTheme.typography.labelMedium,
+                    color = if (highlighted) MaterialTheme.colorScheme.primary else AppColors.TextTertiary,
                     textAlign = TextAlign.Center,
+                    maxLines = 1,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -452,5 +438,80 @@ private fun VolumeBarChart(
     }
 }
 
-private fun monthInitial(monthNumber: Int): String =
-    listOf("J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D")[monthNumber - 1]
+@Composable
+private fun PrRow(pr: ExercisePR, isNew: Boolean, fraction: Float) {
+    val animated by animateFloatAsState(
+        targetValue = fraction.coerceIn(0.04f, 1f),
+        animationSpec = tween(durationMillis = 600),
+        label = "prBar"
+    )
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = Spacing.md)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(AppColors.AccentContainer),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Filled.EmojiEvents, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+            }
+            Spacer(Modifier.width(Spacing.md))
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        pr.exerciseName,
+                        style = MaterialTheme.typography.titleSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    if (isNew) {
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            "NEW",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = AppColors.OnAccent,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(MaterialTheme.colorScheme.primary)
+                                .padding(horizontal = 6.dp, vertical = 1.dp)
+                        )
+                    }
+                }
+                Text(
+                    buildString {
+                        append(if (pr.reps == 1) "1 rep" else "${pr.reps} reps")
+                        pr.achievedOn?.let { append(" · ${formatDayMonth(it.toString())}") }
+                    },
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+            Spacer(Modifier.width(Spacing.sm))
+            Text(trimKg(pr.weight), style = MaterialTheme.typography.titleMedium, color = AppColors.OnAccentContainer)
+            Spacer(Modifier.width(3.dp))
+            Text("kg", style = MaterialTheme.typography.bodySmall)
+        }
+        Spacer(Modifier.height(Spacing.sm))
+        Box(
+            modifier = Modifier.padding(start = 48.dp).fillMaxWidth().height(4.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(AppColors.Divider)
+        ) {
+            Box(
+                modifier = Modifier.fillMaxWidth(animated).fillMaxHeight()
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(AppColors.HeatMid)
+            )
+        }
+    }
+}
+
+/** "75" for whole kilos, "77.5" otherwise. */
+private fun trimKg(kg: Double): String {
+    val s = kg.oneDecimal()
+    return if (s.endsWith(".0")) s.dropLast(2) else s
+}
+
+private fun dayInitial(date: LocalDate): String =
+    listOf("M", "T", "W", "T", "F", "S", "S")[date.dayOfWeek.isoDayNumber - 1]
+
+private fun monthShort(monthNumber: Int): String =
+    listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")[monthNumber - 1]

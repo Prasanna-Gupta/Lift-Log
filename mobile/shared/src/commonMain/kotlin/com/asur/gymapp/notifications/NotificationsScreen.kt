@@ -1,5 +1,7 @@
 package com.asur.gymapp.notifications
 
+import com.asur.gymapp.ui.MessageState
+import com.asur.gymapp.ui.LoadingState
 import com.asur.gymapp.ui.AppColors
 
 import androidx.compose.foundation.background
@@ -60,7 +62,7 @@ fun NotificationsScreen(
             Spacer(Modifier.width(14.dp))
             Text(
                 "Notifications",
-                style = MaterialTheme.typography.titleLarge.copy(fontSize = 19.sp),
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.weight(1f)
             )
@@ -76,9 +78,7 @@ fun NotificationsScreen(
 
         when (current) {
             is NotificationsUiState.Loading -> {
-                Box(modifier = Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-                }
+                LoadingState()
             }
 
             is NotificationsUiState.Failed -> {
@@ -124,39 +124,13 @@ private fun EmptyNotificationsMessage(
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
 ) {
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(top = 60.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Box(
-            modifier = Modifier.size(56.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surface),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                Icons.Filled.Notifications,
-                contentDescription = null,
-                tint = AppColors.TextTertiary,
-                modifier = Modifier.size(24.dp)
-            )
-        }
-        Spacer(Modifier.height(16.dp))
-        Text(title, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp), fontWeight = FontWeight.Medium)
-        Spacer(Modifier.height(6.dp))
-        Text(
-            body,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        if (actionLabel != null && onAction != null) {
-            Spacer(Modifier.height(16.dp))
-            Text(
-                actionLabel,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.clickable(onClick = onAction)
-            )
-        }
-    }
+    MessageState(
+        title = title,
+        body = body,
+        icon = Icons.Filled.Notifications,
+        actionLabel = actionLabel,
+        onAction = onAction
+    )
 }
 
 @OptIn(ExperimentalTime::class)

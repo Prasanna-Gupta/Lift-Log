@@ -52,3 +52,33 @@ fun portionDietEntry(food: FoodDetail, portion: FoodPortion, quantity: Double): 
 /** An entry for a weight typed in directly, such as "Rice (150g)". */
 fun gramsDietEntry(food: FoodDetail, grams: Double): NewDietEntry =
     dietEntryFor(food, grams, label = "${food.description} (${formatAmount(grams)}g)")
+
+/**
+ * Splits a saved label such as "Banana (2 × medium)" into the food name and
+ * the portion, so the entry card can show them on two lines. Labels without a
+ * trailing "(…)" come back whole, with no portion.
+ */
+fun splitEntryLabel(label: String?): Pair<String, String?> {
+    val text = label?.trim().orEmpty()
+    if (text.isEmpty()) return "Entry" to null
+    val open = text.lastIndexOf(" (")
+    if (!text.endsWith(")") || open <= 0) return text to null
+    val portion = text.substring(open + 2, text.length - 1).trim()
+    return text.substring(0, open) to portion.ifEmpty { null }
+}
+
+/**
+ * The quantity after tapping − or + on the portion stepper. Steps by one, but
+ * below one it goes to a half, so "½ cup" stays reachable; never below 0.5.
+ */
+fun stepQuantity(current: Double?, up: Boolean): Double {
+    val q = current ?: 1.0
+    return if (up) {
+        if (q < 1.0) 1.0 else kotlin.math.floor(q) + 1.0
+    } else {
+        when {
+            q > 1.0 -> kotlin.math.ceil(q) - 1.0
+            else -> 0.5
+        }
+    }
+}

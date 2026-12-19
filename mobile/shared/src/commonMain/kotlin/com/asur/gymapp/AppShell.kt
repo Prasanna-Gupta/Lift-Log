@@ -55,7 +55,13 @@ fun AppShell() {
             .windowInsetsPadding(WindowInsets.statusBars)
     ) {
         when (currentTab) {
-            Tab.HOME -> HomeFeedScreen(onNestedChange = { homeNested = it })
+            Tab.HOME -> HomeFeedScreen(
+                onNestedChange = { homeNested = it },
+                onLogWorkout = {
+                    logSection = LogSection.WORKOUT
+                    currentTab = Tab.LOG
+                }
+            )
             Tab.LOG -> {
                 Column {
                     if (!logNested) {
@@ -130,7 +136,7 @@ private fun NavItem(
         Spacer(Modifier.height(3.dp))
         Text(
             label,
-            style = MaterialTheme.typography.labelMedium.copy(fontSize = 10.sp, letterSpacing = 0.sp),
+            style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp),
             color = color
         )
     }

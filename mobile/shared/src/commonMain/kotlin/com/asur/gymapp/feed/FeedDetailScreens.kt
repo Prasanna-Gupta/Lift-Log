@@ -1,5 +1,8 @@
 package com.asur.gymapp.feed
 
+import com.asur.gymapp.ui.LoadingState
+import com.asur.gymapp.ui.ErrorState
+import com.asur.gymapp.ui.MessageState
 import com.asur.gymapp.core.formatDayMonth
 import com.asur.gymapp.core.oneDecimal
 import com.asur.gymapp.core.supabase
@@ -75,7 +78,7 @@ fun WorkoutDetailScreen(
             Column {
                 Text(
                     workout.title ?: "Workout",
-                    style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp),
+                    style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Medium
                 )
                 Text(
@@ -167,7 +170,7 @@ fun DietDetailScreen(
                 Column {
                     Text(
                         log.meal_label ?: "Entry",
-                        style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp),
+                        style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Medium
                     )
                     Text(
@@ -196,19 +199,10 @@ fun DietDetailScreen(
 /** The spinner, not-found message or error with a retry, for either detail screen. */
 @Composable
 private fun DetailPlaceholder(state: DetailState<*>, notFoundText: String, onRetry: () -> Unit) {
-    Box(modifier = Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
-        when (state) {
-            is DetailState.Failed -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(notFoundText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(6.dp))
-                Text(state.message, style = MaterialTheme.typography.bodySmall, color = AppColors.TextTertiary)
-                Spacer(Modifier.height(8.dp))
-                TextButton(onClick = onRetry) { Text("Try again", color = MaterialTheme.colorScheme.primary) }
-            }
-            is DetailState.NotFound ->
-                Text(notFoundText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            else -> CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-        }
+    when (state) {
+        is DetailState.Failed -> ErrorState(title = notFoundText, message = state.message, onRetry = onRetry)
+        is DetailState.NotFound -> MessageState(title = notFoundText)
+        else -> LoadingState()
     }
 }
 
