@@ -1,5 +1,6 @@
 package com.asur.gymapp.diet
 
+import com.asur.gymapp.ui.LoadingState
 import com.asur.gymapp.core.FoodDetail
 import com.asur.gymapp.ui.AppColors
 
@@ -119,9 +120,7 @@ fun FoodSearchScreen(
         }
 
         if (state.searching || state.loadingFood) {
-            Box(modifier = Modifier.fillMaxWidth().padding(top = 40.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-            }
+            LoadingState()
         } else if (state.results == null) {
             Column(modifier = Modifier.fillMaxWidth().padding(top = 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(Icons.Filled.Search, contentDescription = null, tint = AppColors.TextTertiary, modifier = Modifier.size(26.dp))

@@ -1,5 +1,7 @@
 package com.asur.gymapp.progress
 
+import com.asur.gymapp.ui.ErrorState
+import com.asur.gymapp.ui.LoadingState
 import com.asur.gymapp.core.formatDayMonth
 import com.asur.gymapp.core.formatThousands
 import com.asur.gymapp.core.oneDecimal
@@ -75,32 +77,12 @@ fun ProgressScreen(
 
         val s = when (content) {
             is ProgressContent.Loading -> {
-                Box(modifier = Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-                }
+                LoadingState()
                 return@Column
             }
             is ProgressContent.Failed -> {
                 // This used to be an uncaught fetch: offline, the app crashed.
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 40.dp, vertical = 48.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        "Couldn't load your progress",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Medium
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        content.message,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    TextButton(onClick = viewModel::load) { Text("Try again", color = MaterialTheme.colorScheme.primary) }
-                }
+                ErrorState(title = "Couldn't load your progress", message = content.message, onRetry = viewModel::load)
                 return@Column
             }
             is ProgressContent.Loaded -> content.summary

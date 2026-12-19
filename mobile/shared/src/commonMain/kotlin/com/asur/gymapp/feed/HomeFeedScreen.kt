@@ -1,5 +1,6 @@
 package com.asur.gymapp.feed
 
+import com.asur.gymapp.ui.LoadingState
 import com.asur.gymapp.core.FeedItem
 import com.asur.gymapp.core.UserProfileRow
 import com.asur.gymapp.core.supabase
@@ -150,9 +151,7 @@ fun HomeFeedScreen(
         }
 
         if (loadingGroups) {
-            Box(modifier = Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-            }
+            LoadingState()
         } else if (groups.isEmpty() && errorMessage != null) {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 40.dp),
@@ -181,9 +180,7 @@ fun HomeFeedScreen(
                     }
 
                     if (loadingFeed) {
-                        Box(modifier = Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-                        }
+                        LoadingState()
                     } else {
                         Box(modifier = Modifier.weight(1f)) {
                             PullToRefreshBox(
@@ -226,9 +223,7 @@ fun HomeFeedScreen(
                 }
                 HomeTab.LEADERBOARD -> {
                     if (loadingLeaderboard) {
-                        Box(modifier = Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-                        }
+                        LoadingState()
                     } else {
                         Box(modifier = Modifier.weight(1f)) {
                             PullToRefreshBox(

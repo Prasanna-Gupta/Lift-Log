@@ -1,5 +1,7 @@
 package com.asur.gymapp.profile
 
+import com.asur.gymapp.ui.ErrorState
+import com.asur.gymapp.ui.LoadingState
 import com.asur.gymapp.core.ActivityLevel
 import com.asur.gymapp.core.Goal
 import com.asur.gymapp.core.UserProfileRow
@@ -135,20 +137,9 @@ fun ProfileScreen(
             Spacer(Modifier.height(28.dp))
             val loadError = state.loadError
             if (state.loading && data == null) {
-                Box(modifier = Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-                }
+                LoadingState()
             } else if (loadError != null) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text("Couldn't load your profile", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
-                    Spacer(Modifier.height(6.dp))
-                    Text(loadError, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-                    Spacer(Modifier.height(12.dp))
-                    TextButton(onClick = viewModel::load) { Text("Try again", color = MaterialTheme.colorScheme.primary) }
-                }
+                ErrorState(title = "Couldn't load your profile", message = loadError, onRetry = viewModel::load)
             } else {
                 val p = profile
                 val s = streak

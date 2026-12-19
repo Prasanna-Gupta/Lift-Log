@@ -1,5 +1,8 @@
 package com.asur.gymapp.diet
 
+import com.asur.gymapp.ui.MessageState
+import com.asur.gymapp.ui.ErrorState
+import com.asur.gymapp.ui.LoadingState
 import com.asur.gymapp.core.DietLogRow
 import com.asur.gymapp.core.formatDayMonth
 import com.asur.gymapp.ui.AppColors
@@ -162,24 +165,9 @@ fun DietLogScreen(
 
         Box(modifier = Modifier.weight(1f)) {
             if (entriesState is DietEntriesState.Loading) {
-                Box(modifier = Modifier.fillMaxWidth().padding(top = 40.dp), contentAlignment = Alignment.TopCenter) {
-                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-                }
+                LoadingState()
             } else if (entriesState is DietEntriesState.Failed) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(top = 40.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text("Couldn't load today's entries", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        entriesState.message,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    TextButton(onClick = viewModel::retry) { Text("Try again", color = MaterialTheme.colorScheme.primary) }
-                }
+                ErrorState(title = "Couldn't load today's entries", message = entriesState.message, onRetry = viewModel::retry)
             } else if (entries.isNotEmpty()) {
                 LazyColumn(
                     modifier = Modifier.fillMaxWidth()
@@ -228,25 +216,11 @@ fun DietLogScreen(
                     }
                 }
             } else {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(top = 40.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Box(
-                        modifier = Modifier.size(56.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surface),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Filled.Restaurant, contentDescription = null, tint = AppColors.TextTertiary, modifier = Modifier.size(24.dp))
-                    }
-                    Spacer(Modifier.height(16.dp))
-                    Text("Nothing logged yet", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        "Search for a food to start tracking today.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                MessageState(
+                    title = "Nothing logged yet",
+                    body = "Search for a food to start tracking today.",
+                    icon = Icons.Filled.Restaurant
+                )
             }
         }
     }
