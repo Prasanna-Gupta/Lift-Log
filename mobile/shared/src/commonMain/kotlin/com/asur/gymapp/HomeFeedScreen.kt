@@ -26,6 +26,9 @@ import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,120 +43,51 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.jan.supabase.auth.auth
 import coil3.compose.AsyncImage
-import io.github.jan.supabase.postgrest.postgrest
-import io.github.jan.supabase.postgrest.query.Order
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
-import kotlin.time.Duration.Companion.seconds
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 import androidx.compose.material.icons.filled.Favorite
 
-private data class FeedGroup(val userId: String, val userName: String, val avatarUrl: String?, val entries: List<FeedItem>)
-
-private fun groupConsecutive(items: List<FeedItem>): List<FeedGroup> {
-    val groups = mutableListOf<FeedGroup>()
-    for (item in items) {
-        val last = groups.lastOrNull()
-        if (last != null && last.userId == item.user_id) {
-            groups[groups.lastIndex] = last.copy(entries = last.entries + item)
-        } else {
-            groups.add(FeedGroup(item.user_id, item.user_name, item.avatar_url, listOf(item)))
-        }
-    }
-    return groups
-}
-
-private enum class HomeTab { FEED, LEADERBOARD }
 private enum class GroupSheetStep { MENU, CREATE, JOIN, CREATED }
 
 @OptIn(ExperimentalTime::class, ExperimentalMaterial3Api::class)
 @Composable
-fun HomeFeedScreen(onNestedChange: (Boolean) -> Unit = {}) {
-    val scope = rememberCoroutineScope()
+fun HomeFeedScreen(
+    onNestedChange: (Boolean) -> Unit = {},
+    // An initializer is required in common code; see NotificationsScreen.
+    viewModel: HomeFeedViewModel = viewModel { HomeFeedViewModel() },
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val groups = state.groups
+    val selectedGroupId = state.selectedGroupId
+    val loadingGroups = state.loadingGroups && groups.isEmpty()
+    val tab = state.tab
+    val refreshing = state.refreshing
+    val errorMessage = state.error
+    val groupStatus = state.feed?.status.orEmpty()
+    val loadingFeed = state.feed == null
+    val leaderboard = state.leaderboard.orEmpty()
+    val loadingLeaderboard = state.leaderboard == null
 
-    var groups by remember { mutableStateOf<List<GroupRow>>(emptyList()) }
-    var selectedGroupId by remember { mutableStateOf<String?>(null) }
-    var loadingGroups by remember { mutableStateOf(true) }
-    var tab by remember { mutableStateOf(HomeTab.FEED) }
-    var showGroupSheet by remember { mutableStateOf(false) }
-
-    var items by remember { mutableStateOf<List<FeedItem>>(emptyList()) }
-    var loadingFeed by remember { mutableStateOf(false) }
-    var refreshing by remember { mutableStateOf(false) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
-    var groupStatus by remember { mutableStateOf<List<Pair<UserProfileRow, Boolean>>>(emptyList()) }
-
-    var leaderboard by remember { mutableStateOf<List<LeaderboardEntry>>(emptyList()) }
-    var loadingLeaderboard by remember { mutableStateOf(false) }
-
-    var showInviteSheet by remember { mutableStateOf(false) }
+    var showGroupSheet by rememberSaveable { mutableStateOf(false) }
+    var showInviteSheet by rememberSaveable { mutableStateOf(false) }
     var groupPendingDelete by remember { mutableStateOf<GroupRow?>(null) }
 
-    var selectedWorkoutId by remember { mutableStateOf<String?>(null) }
-    var selectedDietLogId by remember { mutableStateOf<String?>(null) }
+    // Saveable, so rotating inside a post's detail keeps it open.
+    var selectedWorkoutId by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedDietLogId by rememberSaveable { mutableStateOf<String?>(null) }
 
     LaunchedEffect(selectedWorkoutId, selectedDietLogId) {
         onNestedChange(selectedWorkoutId != null || selectedDietLogId != null)
     }
 
-    suspend fun loadGroups() {
-        loadingGroups = true
-        val fetched = fetchMyGroups()
-        groups = fetched
-        val savedId = GroupPrefs.getLastSelectedGroupId()
-        selectedGroupId = when {
-            fetched.any { it.id == selectedGroupId } -> selectedGroupId
-            fetched.any { it.id == savedId } -> savedId
-            else -> fetched.firstOrNull()?.id
-        }
-        loadingGroups = false
-    }
-
-    suspend fun refreshFeed(groupId: String) {
-        try {
-            val memberIds = fetchGroupMemberIds(groupId)
-            val threeDaysAgo = (Clock.System.now() - (72 * 3600).seconds).toString()
-            items = if (memberIds.isEmpty()) emptyList() else {
-                supabase.postgrest.from("feed_items")
-                    .select {
-                        filter {
-                            isIn("user_id", memberIds)
-                            gte("created_at", threeDaysAgo)
-                        }
-                        order("created_at", Order.DESCENDING)
-                        limit(50)
-                    }
-                    .decodeList<FeedItem>()
-            }
-            groupStatus = fetchGroupStatus(groupId)
-            errorMessage = null
-        } catch (e: Exception) {
-            errorMessage = "Couldn't load the feed. ${e.message}"
-        } finally {
-            loadingFeed = false
-            refreshing = false
-        }
-    }
-
-    suspend fun loadLeaderboard(groupId: String) {
-        loadingLeaderboard = true
-        try {
-            leaderboard = fetchLeaderboard(groupId)
-        } catch (e: Exception) {
-            errorMessage = "Couldn't load the leaderboard. ${e.message}"
-        } finally {
-            loadingLeaderboard = false
-        }
-    }
-
-    LaunchedEffect(Unit) { loadGroups() }
-
-    LaunchedEffect(selectedGroupId, tab) {
-        val gid = selectedGroupId ?: return@LaunchedEffect
-        when (tab) {
-            HomeTab.FEED -> { loadingFeed = true; refreshFeed(gid) }
-            HomeTab.LEADERBOARD -> loadLeaderboard(gid)
+    // Once per visit to the tab, not on every rotation.
+    var refreshedThisVisit by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!refreshedThisVisit) {
+            refreshedThisVisit = true
+            viewModel.onShown()
         }
     }
 
@@ -166,7 +100,7 @@ fun HomeFeedScreen(onNestedChange: (Boolean) -> Unit = {}) {
         return
     }
 
-    val grouped = remember(items) { groupConsecutive(items) }
+    val grouped = state.feed?.groups.orEmpty()
 
     Column(modifier = Modifier.fillMaxSize()) {
         Spacer(Modifier.height(24.dp))
@@ -203,10 +137,7 @@ fun HomeFeedScreen(onNestedChange: (Boolean) -> Unit = {}) {
             GroupSwitcherRow(
                 groups = groups,
                 selectedGroupId = selectedGroupId,
-                onSelect = { id ->
-                    selectedGroupId = id
-                    GroupPrefs.setLastSelectedGroupId(id)
-                },
+                onSelect = viewModel::onGroupSelected,
                 onAddClick = { showGroupSheet = true },
                 onLongPress = { groupPendingDelete = it }
             )
@@ -217,10 +148,19 @@ fun HomeFeedScreen(onNestedChange: (Boolean) -> Unit = {}) {
             Box(modifier = Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
             }
+        } else if (groups.isEmpty() && errorMessage != null) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 40.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(errorMessage, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                Spacer(Modifier.height(8.dp))
+                TextButton(onClick = { viewModel.loadGroups() }) { Text("Try again", color = MaterialTheme.colorScheme.primary) }
+            }
         } else if (groups.isEmpty()) {
             NoGroupsEmptyState(onCreateOrJoin = { showGroupSheet = true })
         } else {
-            HomeTabRow(tab = tab, onTabChange = { tab = it })
+            HomeTabRow(tab = tab, onTabChange = viewModel::onTabSelected)
             Spacer(Modifier.height(16.dp))
 
             errorMessage?.let {
@@ -243,10 +183,7 @@ fun HomeFeedScreen(onNestedChange: (Boolean) -> Unit = {}) {
                         Box(modifier = Modifier.weight(1f)) {
                             PullToRefreshBox(
                                 isRefreshing = refreshing,
-                                onRefresh = {
-                                    refreshing = true
-                                    scope.launch { selectedGroupId?.let { refreshFeed(it) } }
-                                },
+                                onRefresh = viewModel::onPullToRefresh,
                                 modifier = Modifier.fillMaxSize()
                             ) {
                                 if (grouped.isEmpty()) {
@@ -291,13 +228,7 @@ fun HomeFeedScreen(onNestedChange: (Boolean) -> Unit = {}) {
                         Box(modifier = Modifier.weight(1f)) {
                             PullToRefreshBox(
                                 isRefreshing = refreshing,
-                                onRefresh = {
-                                    refreshing = true
-                                    scope.launch {
-                                        selectedGroupId?.let { loadLeaderboard(it) }
-                                        refreshing = false
-                                    }
-                                },
+                                onRefresh = viewModel::onPullToRefresh,
                                 modifier = Modifier.fillMaxSize()
                             ) {
                                 LeaderboardList(entries = leaderboard, modifier = Modifier.padding(horizontal = 20.dp))
@@ -313,12 +244,8 @@ fun HomeFeedScreen(onNestedChange: (Boolean) -> Unit = {}) {
         GroupSheet(
             onDismiss = { showGroupSheet = false },
             onGroupReady = { group ->
-                scope.launch {
-                    loadGroups()
-                    selectedGroupId = group.id
-                    GroupPrefs.setLastSelectedGroupId(group.id)
-                    showGroupSheet = false
-                }
+                viewModel.onGroupReady(group)
+                showGroupSheet = false
             }
         )
     }
@@ -354,16 +281,8 @@ fun HomeFeedScreen(onNestedChange: (Boolean) -> Unit = {}) {
             },
             confirmButton = {
                 TextButton(onClick = {
-                    val target = group
                     groupPendingDelete = null
-                    scope.launch {
-                        try {
-                            if (isCreator) deleteGroup(target.id) else leaveGroup(target.id)
-                            loadGroups()
-                        } catch (e: Exception) {
-                            errorMessage = "Couldn't ${if (isCreator) "delete" else "leave"} the group. ${e.message}"
-                        }
-                    }
+                    viewModel.onRemoveGroup(group, isCreator)
                 }) {
                     Text(if (isCreator) "Delete" else "Leave", color = AppColors.Destructive)
                 }

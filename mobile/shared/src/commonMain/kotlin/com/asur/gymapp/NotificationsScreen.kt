@@ -11,6 +11,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,6 +35,15 @@ fun NotificationsScreen(
     // Read once into a local: a delegated property cannot be smart-cast, so
     // the branches below would each need an explicit cast otherwise.
     val current = state
+
+    // Once per visit, not on every rotation.
+    var refreshedThisVisit by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!refreshedThisVisit) {
+            refreshedThisVisit = true
+            viewModel.onShown()
+        }
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
