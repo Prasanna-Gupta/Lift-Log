@@ -1,0 +1,270 @@
+package com.asur.gymapp
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.postgrest.postgrest
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlin.coroutines.cancellation.CancellationException
+
+sealed interface LogScreen {
+    data object Summary : LogScreen
+    data class Builder(val draftId: String) : LogScreen
+    data class Picker(val draftId: String) : LogScreen
+}
+
+/** The "New day" sheet's template list. */
+sealed interface TemplatesState {
+    data object Loading : TemplatesState
+    data class Failed(val message: String) : TemplatesState
+    data class Loaded(val templates: List<WorkoutTemplateRow>, val exerciseCounts: Map<String, Int>) : TemplatesState
+}
+
+data class LogWorkoutUiState(
+    val drafts: List<WorkoutDraft>,
+    val screen: LogScreen = LogScreen.Summary,
+    val exercises: List<Exercise> = emptyList(),
+    val exercisesError: String? = null,
+    val saving: Boolean = false,
+    /** The last successful save of each draft, by draft id. */
+    val savedWorkouts: Map<String, SavedWorkout> = emptyMap(),
+    val statusMessage: String? = null,
+    val lastLoggedDates: Map<String, String> = emptyMap(),
+    val todayStatus: TodayLogStatus = TodayLogStatus(false, 0),
+    /** Null while the "New day" sheet is closed. */
+    val templates: TemplatesState? = null,
+    val addingFromTemplate: Boolean = false,
+    /** Today's log date, as the header shows it and the save files it. */
+    val today: String,
+) {
+    fun draft(id: String): WorkoutDraft? = drafts.find { it.id == id }
+
+    fun isSaved(draft: WorkoutDraft): Boolean = isAlreadySaved(savedWorkouts[draft.id], draft, today)
+}
+
+/**
+ * Holds the workout logger across rotation. Before, turning the phone closed
+ * the workout being built and dropped back to the summary.
+ *
+ * Drafts are still written to [DraftStorage] on every change, so they also
+ * survive the app being closed.
+ */
+class LogWorkoutViewModel(
+    private val today: () -> String = { logDateForNow() },
+    private val loadDrafts: () -> List<PersistedDraft> = { DraftStorage.load() },
+    private val storeDrafts: (List<PersistedDraft>) -> Unit = { DraftStorage.save(it) },
+    private val fetchExercises: suspend () -> List<Exercise> = {
+        supabase.postgrest.from("exercises").select().decodeList<Exercise>()
+    },
+    private val fetchSummary: suspend () -> Pair<Map<String, String>, TodayLogStatus> = {
+        coroutineScope {
+            val dates = async { fetchLastLoggedDates() }
+            val status = async { fetchTodayLogStatus() }
+            dates.await() to status.await()
+        }
+    },
+    private val fetchTemplateList: suspend () -> TemplatesState.Loaded = { loadTemplatesWithCounts() },
+    private val fetchTemplateExercisesFor: suspend (String) -> List<Exercise> = { fetchTemplateExercises(it) },
+    private val save: suspend (String, List<ExerciseBlock>) -> SaveWorkoutResult = { title, blocks -> saveWorkout(title, blocks) },
+) : ViewModel() {
+
+    private val _uiState: MutableStateFlow<LogWorkoutUiState>
+    val uiState: StateFlow<LogWorkoutUiState>
+
+    private var summaryJob: Job? = null
+
+    init {
+        val date = today()
+        val drafts = loadDrafts().map { it.restoreFor(date) }.ifEmpty {
+            listOf(WorkoutDraft(id = newDraftId(), title = defaultTitleFor(LocalDate.parse(date)), lastEditedDate = date))
+        }
+        _uiState = MutableStateFlow(LogWorkoutUiState(drafts = drafts, today = date))
+        uiState = _uiState.asStateFlow()
+        loadExercises()
+    }
+
+    fun loadExercises() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(exercisesError = null) }
+            try {
+                val exercises = fetchExercises()
+                _uiState.update { it.copy(exercises = exercises) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update { it.copy(exercisesError = "Failed to load exercises: ${e.message}") }
+            }
+        }
+    }
+
+    /** Called once per visit to the summary, so a workout just saved shows up. */
+    fun refreshSummary() {
+        _uiState.update { it.copy(today = today()) }
+        summaryJob?.cancel()
+        summaryJob = viewModelScope.launch {
+            try {
+                val (dates, status) = fetchSummary()
+                _uiState.update { it.copy(lastLoggedDates = dates, todayStatus = status) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // These were uncaught and crashed the app offline. They only
+                // decorate the cards, so keep the last values rather than
+                // interrupting.
+            }
+        }
+    }
+
+    // Navigation
+
+    fun openDraft(id: String) {
+        _uiState.update { it.copy(screen = LogScreen.Builder(id), statusMessage = null) }
+    }
+
+    fun openPicker(draftId: String) {
+        if (_uiState.value.exercises.isEmpty()) loadExercises()
+        _uiState.update { it.copy(screen = LogScreen.Picker(draftId)) }
+    }
+
+    fun backToBuilder(draftId: String) {
+        _uiState.update { it.copy(screen = LogScreen.Builder(draftId)) }
+    }
+
+    fun backToSummary() {
+        _uiState.update { it.copy(screen = LogScreen.Summary, statusMessage = null) }
+    }
+
+    // Draft edits
+
+    fun updateDraft(id: String, change: (WorkoutDraft) -> WorkoutDraft) {
+        val date = today()
+        setDrafts(_uiState.value.drafts.map { if (it.id == id) change(it).copy(lastEditedDate = date) else it })
+    }
+
+    fun addExercise(draftId: String, exercise: Exercise) {
+        updateDraft(draftId) { it.copy(blocks = it.blocks + ExerciseBlock(exercise)) }
+        backToBuilder(draftId)
+    }
+
+    fun removeDraft(id: String) {
+        val drafts = _uiState.value.drafts
+        if (drafts.size <= 1) return
+        setDrafts(drafts.filter { it.id != id })
+    }
+
+    private fun setDrafts(drafts: List<WorkoutDraft>) {
+        _uiState.update { it.copy(drafts = drafts) }
+        storeDrafts(drafts.map { it.toPersisted() })
+    }
+
+    // New day sheet
+
+    fun openNewDay() {
+        _uiState.update { it.copy(templates = TemplatesState.Loading) }
+        viewModelScope.launch {
+            val result = try {
+                fetchTemplateList()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Uncaught before: opening "New day" offline crashed the app.
+                TemplatesState.Failed(e.message ?: "Couldn't load your templates")
+            }
+            // Only if the sheet is still open.
+            _uiState.update { if (it.templates == null) it else it.copy(templates = result) }
+        }
+    }
+
+    fun closeNewDay() {
+        _uiState.update { it.copy(templates = null, addingFromTemplate = false) }
+    }
+
+    fun addBlankDay() {
+        setDrafts(_uiState.value.drafts + WorkoutDraft(id = newDraftId(), title = "New workout", lastEditedDate = today()))
+        closeNewDay()
+    }
+
+    fun addFromTemplate(template: WorkoutTemplateRow) {
+        // A second tap while the first is loading used to add the day twice.
+        if (_uiState.value.addingFromTemplate) return
+        _uiState.update { it.copy(addingFromTemplate = true) }
+        viewModelScope.launch {
+            try {
+                val exercises = fetchTemplateExercisesFor(template.id)
+                setDrafts(
+                    _uiState.value.drafts + WorkoutDraft(
+                        id = newDraftId(),
+                        title = template.name,
+                        blocks = exercises.map { ExerciseBlock(it) },
+                        lastEditedDate = today(),
+                    )
+                )
+                closeNewDay()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(addingFromTemplate = false, templates = TemplatesState.Failed("Couldn't open that template. ${e.message}"))
+                }
+            }
+        }
+    }
+
+    // Saving
+
+    fun onSave(draftId: String) {
+        val state = _uiState.value
+        val draft = state.draft(draftId) ?: return
+        if (state.saving) return
+        val date = today()
+        if (isAlreadySaved(state.savedWorkouts[draftId], draft, date)) {
+            _uiState.update { it.copy(statusMessage = "Already saved. Change a set to log it again.") }
+            return
+        }
+        if (setsToSave(draft.blocks).isEmpty()) {
+            // Saving with every row blank wrote a workout with no sets: an
+            // empty day card that the streak and stats then had to ignore.
+            _uiState.update { it.copy(statusMessage = "Add weight and reps to at least one set first") }
+            return
+        }
+        _uiState.update { it.copy(saving = true, statusMessage = null, today = date) }
+        // What this save writes, captured now: edits made while it's in
+        // flight aren't part of it, so they still count as unsaved.
+        val writing = savedWorkoutOf(draft, date)
+        viewModelScope.launch {
+            try {
+                val result = save(draft.title, draft.blocks)
+                val message = if (result.templateUpdated) "Saved!" else "Saved! (couldn't update the template)"
+                _uiState.update {
+                    it.copy(saving = false, statusMessage = message, savedWorkouts = it.savedWorkouts + (draftId to writing))
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update { it.copy(saving = false, statusMessage = "Error: ${e.message}") }
+            }
+        }
+    }
+}
+
+/** The user's templates and how many exercises each has. */
+suspend fun loadTemplatesWithCounts(): TemplatesState.Loaded = coroutineScope {
+    val templates = async { fetchTemplates() }
+    val counts = async {
+        val userId = supabase.auth.currentUserOrNull()?.id ?: return@async emptyMap()
+        supabase.postgrest.rpc("get_template_counts", buildJsonObject { put("p_user_id", JsonPrimitive(userId)) })
+            .decodeList<TemplateCountRow>()
+            .associate { it.template_id to it.exercise_count.toInt() }
+    }
+    TemplatesState.Loaded(templates.await(), counts.await())
+}

@@ -11,6 +11,9 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -48,161 +51,76 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
 
-data class SetEntry(val weight: String = "", val reps: String = "")
-data class ExerciseBlock(val exercise: Exercise, val sets: MutableList<SetEntry> = mutableListOf(SetEntry()))
-data class WorkoutDraft(val id: String, val title: String, val blocks: List<ExerciseBlock> = emptyList(), val lastEditedDate: String)
-
 private val MILESTONES = setOf(7, 14, 30, 50, 100, 200, 365)
-
-private sealed class LogScreenState {
-    object Summary : LogScreenState()
-    data class Builder(val draftId: String) : LogScreenState()
-    data class Picker(val draftId: String) : LogScreenState()
-}
-
-private fun todayDateString(): String =
-    Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date.toString()
-
-private fun defaultTitleForToday(): String {
-    val today = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date.dayOfWeek
-    return when (today) {
-        DayOfWeek.MONDAY -> "Monday"
-        DayOfWeek.TUESDAY -> "Tuesday"
-        DayOfWeek.WEDNESDAY -> "Wednesday"
-        DayOfWeek.THURSDAY -> "Thursday"
-        DayOfWeek.FRIDAY -> "Friday"
-        DayOfWeek.SATURDAY -> "Saturday"
-        DayOfWeek.SUNDAY -> "Sunday"
-    }
-}
-
-private var draftIdCounter = 0
-private fun newDraftId(): String = "draft_${draftIdCounter++}_${Clock.System.now().toEpochMilliseconds()}"
-
-private fun WorkoutDraft.toPersisted(): PersistedDraft = PersistedDraft(
-    id = id,
-    title = title,
-    lastEditedDate = lastEditedDate,
-    blocks = blocks.map { block ->
-        PersistedExerciseBlock(
-            exerciseId = block.exercise.id,
-            exerciseName = block.exercise.name,
-            muscleGroup = block.exercise.muscle_group,
-            equipmentType = block.exercise.equipment_type,
-            sets = block.sets.map { PersistedSetEntry(it.weight, it.reps) }
-        )
-    }
-)
-
-private fun PersistedDraft.toWorkoutDraft(): WorkoutDraft {
-    val today = todayDateString()
-    val isStale = lastEditedDate != today
-    return WorkoutDraft(
-        id = id,
-        title = title,
-        lastEditedDate = today,
-        blocks = blocks.map { pb ->
-            ExerciseBlock(
-                exercise = Exercise(id = pb.exerciseId, name = pb.exerciseName, muscle_group = pb.muscleGroup, equipment_type = pb.equipmentType),
-                sets = pb.sets.map {
-                    if (isStale) SetEntry() else SetEntry(it.weight, it.reps)
-                }.toMutableList()
-            )
-        }
-    )
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LogWorkoutScreen(onNestedChange: (Boolean) -> Unit = {}) {
-    val scope = rememberCoroutineScope()
-    var exercises by remember { mutableStateOf<List<Exercise>>(emptyList()) }
-    var drafts by remember {
-        mutableStateOf(
-            DraftStorage.load().map { it.toWorkoutDraft() }.ifEmpty {
-                listOf(WorkoutDraft(id = newDraftId(), title = defaultTitleForToday(), lastEditedDate = todayDateString()))
+fun LogWorkoutScreen(
+    onNestedChange: (Boolean) -> Unit = {},
+    // An initializer is required in common code; see NotificationsScreen.
+    viewModel: LogWorkoutViewModel = viewModel { LogWorkoutViewModel() },
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val drafts = state.drafts
+
+    LaunchedEffect(state.screen) {
+        onNestedChange(state.screen !is LogScreen.Summary)
+    }
+
+    when (val screen = state.screen) {
+        is LogScreen.Picker -> {
+            val draft = state.draft(screen.draftId)
+            if (draft == null) {
+                // The draft is gone (removed elsewhere): nothing to show here.
+                LaunchedEffect(screen) { viewModel.backToSummary() }
+                return
             }
-        )
-    }
-    var screenState by remember { mutableStateOf<LogScreenState>(LogScreenState.Summary) }
-    var loadError by remember { mutableStateOf<String?>(null) }
-    var saving by remember { mutableStateOf(false) }
-    var statusMessage by remember { mutableStateOf<String?>(null) }
-    var showNewDayPicker by remember { mutableStateOf(false) }
-
-    LaunchedEffect(screenState) {
-        onNestedChange(screenState !is LogScreenState.Summary)
-    }
-
-    LaunchedEffect(Unit) {
-        try {
-            exercises = supabase.postgrest.from("exercises").select().decodeList<Exercise>()
-        } catch (e: Exception) {
-            loadError = "Failed to load exercises: ${e.message}"
-        }
-    }
-
-    LaunchedEffect(drafts) {
-        DraftStorage.save(drafts.map { it.toPersisted() })
-    }
-
-    fun updateDraft(id: String, update: (WorkoutDraft) -> WorkoutDraft) {
-        drafts = drafts.map { if (it.id == id) update(it).copy(lastEditedDate = todayDateString()) else it }
-    }
-
-    when (val state = screenState) {
-        is LogScreenState.Picker -> {
-            val draft = drafts.first { it.id == state.draftId }
             ExercisePickerScreen(
-                exercises = exercises,
+                exercises = state.exercises,
                 alreadySelected = draft.blocks.map { it.exercise.id }.toSet(),
-                onSelect = { exercise ->
-                    updateDraft(state.draftId) { it.copy(blocks = it.blocks + ExerciseBlock(exercise)) }
-                    screenState = LogScreenState.Builder(state.draftId)
-                },
-                onBack = { screenState = LogScreenState.Builder(state.draftId) }
+                onSelect = { exercise -> viewModel.addExercise(screen.draftId, exercise) },
+                onBack = { viewModel.backToBuilder(screen.draftId) }
             )
         }
-        is LogScreenState.Builder -> {
-            val draft = drafts.first { it.id == state.draftId }
+        is LogScreen.Builder -> {
+            val draft = state.draft(screen.draftId)
+            if (draft == null) {
+                // The draft is gone (removed elsewhere): nothing to show here.
+                LaunchedEffect(screen) { viewModel.backToSummary() }
+                return
+            }
             WorkoutBuilderScreen(
                 title = draft.title,
-                onTitleChange = { newTitle -> updateDraft(state.draftId) { it.copy(title = newTitle) } },
+                onTitleChange = { newTitle -> viewModel.updateDraft(screen.draftId) { it.copy(title = newTitle) } },
                 blocks = draft.blocks,
-                onBlocksChange = { newBlocks -> updateDraft(state.draftId) { it.copy(blocks = newBlocks) } },
-                onAddExercise = { screenState = LogScreenState.Picker(state.draftId) },
-                onBack = { screenState = LogScreenState.Summary },
-                saving = saving,
-                statusMessage = statusMessage,
-                onSave = {
-                    scope.launch {
-                        saving = true
-                        statusMessage = null
-                        try {
-                            val result = saveWorkout(draft.title, draft.blocks)
-                            statusMessage = if (result.templateUpdated) "Saved!" else "Saved! (couldn't update the template)"
-                        } catch (e: Exception) {
-                            statusMessage = "Error: ${e.message}"
-                        } finally {
-                            saving = false
-                        }
-                    }
-                }
+                onBlocksChange = { newBlocks -> viewModel.updateDraft(screen.draftId) { it.copy(blocks = newBlocks) } },
+                onAddExercise = { viewModel.openPicker(screen.draftId) },
+                onBack = viewModel::backToSummary,
+                saving = state.saving,
+                alreadySaved = state.isSaved(draft),
+                statusMessage = state.statusMessage,
+                onSave = { viewModel.onSave(screen.draftId) }
             )
         }
-        is LogScreenState.Summary -> {
-            var lastLoggedDates by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
-            var todayStatus by remember { mutableStateOf(TodayLogStatus(false, 0)) }
+        is LogScreen.Summary -> {
+            val lastLoggedDates = state.lastLoggedDates
+            val todayStatus = state.todayStatus
+            val loadError = state.exercisesError
 
+            // Once per visit to the summary: returning from a save refreshes
+            // it, rotating doesn't.
+            var refreshedThisVisit by rememberSaveable { mutableStateOf(false) }
             LaunchedEffect(Unit) {
-                lastLoggedDates = fetchLastLoggedDates()
-                todayStatus = fetchTodayLogStatus()
+                if (!refreshedThisVisit) {
+                    refreshedThisVisit = true
+                    viewModel.refreshSummary()
+                }
             }
 
             Column(modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Today, ${formatDayMonth(todayDateString())}",
+                    "Today, ${formatDayMonth(state.today)}",
                     style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp),
                     fontWeight = FontWeight.Medium
                 )
@@ -217,7 +135,8 @@ fun LogWorkoutScreen(onNestedChange: (Boolean) -> Unit = {}) {
 
                 loadError?.let {
                     Text(it, color = MaterialTheme.colorScheme.error)
-                    Spacer(Modifier.height(18.dp))
+                    TextButton(onClick = viewModel::loadExercises) { Text("Try again", color = MaterialTheme.colorScheme.primary) }
+                    Spacer(Modifier.height(10.dp))
                 }
 
                 Text(
@@ -236,8 +155,8 @@ fun LogWorkoutScreen(onNestedChange: (Boolean) -> Unit = {}) {
                                 draft = draft,
                                 lastLoggedDate = lastLoggedDates[draft.title],
                                 showRemove = drafts.size > 1,
-                                onOpen = { screenState = LogScreenState.Builder(draft.id) },
-                                onRemove = { drafts = drafts.filter { it.id != draft.id } }
+                                onOpen = { viewModel.openDraft(draft.id) },
+                                onRemove = { viewModel.removeDraft(draft.id) }
                             )
                         }
                         item {
@@ -245,7 +164,7 @@ fun LogWorkoutScreen(onNestedChange: (Boolean) -> Unit = {}) {
                                 modifier = Modifier.fillMaxWidth()
                                     .clip(RoundedCornerShape(16.dp))
                                     .border(1.dp, AppColors.Divider, RoundedCornerShape(16.dp))
-                                    .clickable { showNewDayPicker = true }
+                                    .clickable(onClick = viewModel::openNewDay)
                                     .padding(vertical = 14.dp),
                                 horizontalArrangement = Arrangement.Center,
                                 verticalAlignment = Alignment.CenterVertically
@@ -263,26 +182,15 @@ fun LogWorkoutScreen(onNestedChange: (Boolean) -> Unit = {}) {
                     }
                 }
             }
-            if (showNewDayPicker) {
-                var templates by remember { mutableStateOf<List<WorkoutTemplateRow>>(emptyList()) }
-                var templateCounts by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
-                var loadingTemplates by remember { mutableStateOf(true) }
-
-                LaunchedEffect(Unit) {
-                    val fetched = fetchTemplates()
-                    templates = fetched
-                    val userId = supabase.auth.currentUserOrNull()?.id
-                    templateCounts = if (userId != null) {
-                        val params = buildJsonObject { put("p_user_id", JsonPrimitive(userId)) }
-                        supabase.postgrest.rpc("get_template_counts", params)
-                            .decodeList<TemplateCountRow>()
-                            .associate { it.template_id to it.exercise_count.toInt() }
-                    } else emptyMap()
-                    loadingTemplates = false
-                }
+            val templatesState = state.templates
+            if (templatesState != null) {
+                val loaded = templatesState as? TemplatesState.Loaded
+                val templates = loaded?.templates.orEmpty()
+                val templateCounts = loaded?.exerciseCounts.orEmpty()
+                val loadingTemplates = templatesState is TemplatesState.Loading || state.addingFromTemplate
 
                 ModalBottomSheet(
-                    onDismissRequest = { showNewDayPicker = false },
+                    onDismissRequest = viewModel::closeNewDay,
                     containerColor = MaterialTheme.colorScheme.surface,
                     dragHandle = { Box(
                         modifier = Modifier.padding(top = 10.dp).width(36.dp).height(4.dp)
@@ -304,10 +212,7 @@ fun LogWorkoutScreen(onNestedChange: (Boolean) -> Unit = {}) {
                             modifier = Modifier.fillMaxWidth()
                                 .clip(RoundedCornerShape(14.dp))
                                 .background(MaterialTheme.colorScheme.surfaceVariant)
-                                .clickable {
-                                    drafts = drafts + WorkoutDraft(id = newDraftId(), title = "New workout", lastEditedDate = todayDateString())
-                                    showNewDayPicker = false
-                                }
+                                .clickable(onClick = viewModel::addBlankDay)
                                 .padding(horizontal = 16.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -322,6 +227,10 @@ fun LogWorkoutScreen(onNestedChange: (Boolean) -> Unit = {}) {
                             Text("Blank workout", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                         }
 
+                        if (templatesState is TemplatesState.Failed) {
+                            Spacer(Modifier.height(16.dp))
+                            Text(templatesState.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                        }
                         if (loadingTemplates) {
                             Spacer(Modifier.height(20.dp))
                             Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -344,18 +253,7 @@ fun LogWorkoutScreen(onNestedChange: (Boolean) -> Unit = {}) {
                                 templates.forEachIndexed { index, template ->
                                     Row(
                                         modifier = Modifier.fillMaxWidth()
-                                            .clickable {
-                                                scope.launch {
-                                                    val exs = fetchTemplateExercises(template.id)
-                                                    drafts = drafts + WorkoutDraft(
-                                                        id = newDraftId(),
-                                                        title = template.name,
-                                                        blocks = exs.map { ExerciseBlock(it) },
-                                                        lastEditedDate = todayDateString()
-                                                    )
-                                                    showNewDayPicker = false
-                                                }
-                                            }
+                                            .clickable { viewModel.addFromTemplate(template) }
                                             .padding(horizontal = 16.dp, vertical = 14.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
@@ -383,7 +281,7 @@ fun LogWorkoutScreen(onNestedChange: (Boolean) -> Unit = {}) {
 
                         Spacer(Modifier.height(20.dp))
                         Box(
-                            modifier = Modifier.fillMaxWidth().clickable { showNewDayPicker = false }.padding(vertical = 8.dp),
+                            modifier = Modifier.fillMaxWidth().clickable(onClick = viewModel::closeNewDay).padding(vertical = 8.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text("Cancel", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -527,6 +425,7 @@ private fun WorkoutBuilderScreen(
     onAddExercise: () -> Unit,
     onBack: () -> Unit,
     saving: Boolean,
+    alreadySaved: Boolean,
     statusMessage: String?,
     onSave: () -> Unit
 ) {
@@ -559,14 +458,18 @@ private fun WorkoutBuilderScreen(
             Box(
                 modifier = Modifier.clip(RoundedCornerShape(10.dp))
                     .background(MaterialTheme.colorScheme.surface)
-                    .clickable(enabled = blocks.isNotEmpty() && !saving, onClick = onSave)
+                    .clickable(enabled = blocks.isNotEmpty() && !saving && !alreadySaved, onClick = onSave)
                     .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
                 Text(
-                    if (saving) "Saving" else "Save",
+                    when {
+                        saving -> "Saving"
+                        alreadySaved -> "Saved"
+                        else -> "Save"
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Medium,
-                    color = if (blocks.isNotEmpty() && !saving) MaterialTheme.colorScheme.primary else AppColors.TextTertiary
+                    color = if (blocks.isNotEmpty() && !saving && !alreadySaved) MaterialTheme.colorScheme.primary else AppColors.TextTertiary
                 )
             }
         }
@@ -1002,18 +905,12 @@ suspend fun saveWorkout(title: String, blocks: List<ExerciseBlock>): SaveWorkout
     val logDate = logDateForNow()
 
     val setsJson = buildJsonArray {
-        blocks.forEach { block ->
-            block.sets.forEachIndexed { index, set ->
-                val weight = set.weight.toDoubleOrNull()
-                val reps = set.reps.toIntOrNull()
-                if (weight != null && reps != null) {
-                    addJsonObject {
-                        put("exercise_id", block.exercise.id)
-                        put("set_number", index + 1)
-                        put("weight", weight)
-                        put("reps", reps)
-                    }
-                }
+        setsToSave(blocks).forEach { set ->
+            addJsonObject {
+                put("exercise_id", set.exerciseId)
+                put("set_number", set.setNumber)
+                put("weight", set.weight)
+                put("reps", set.reps)
             }
         }
     }

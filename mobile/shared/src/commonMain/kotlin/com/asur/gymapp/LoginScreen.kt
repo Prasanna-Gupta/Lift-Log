@@ -13,6 +13,8 @@ import androidx.compose.ui.unit.dp
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.Google
 import kotlinx.coroutines.launch
+import kotlin.coroutines.cancellation.CancellationException
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -22,6 +24,7 @@ import androidx.compose.ui.unit.sp
 fun LoginScreen(onLoggedIn: () -> Unit) {
     val scope = rememberCoroutineScope()
     var launching by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
 
     Column(
         modifier = Modifier.fillMaxSize().padding(32.dp).windowInsetsPadding(WindowInsets.statusBars),
@@ -48,9 +51,16 @@ fun LoginScreen(onLoggedIn: () -> Unit) {
             onClick = {
                 if (launching) return@Button
                 launching = true
+                error = null
                 scope.launch {
                     try {
                         supabase.auth.signInWith(Google, redirectUrl = "com.asur.gymapp://login-callback")
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        // Without a catch, a failure here (no network, no browser
+                        // to open) escaped the coroutine and crashed the app.
+                        error = "Couldn't start Google sign-in. ${e.message ?: "Check your connection and try again."}"
                     } finally {
                         launching = false
                     }
@@ -74,6 +84,16 @@ fun LoginScreen(onLoggedIn: () -> Unit) {
             } else {
                 Text("Continue with Google", style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp), fontWeight = FontWeight.Medium)
             }
+        }
+
+        error?.let {
+            Spacer(Modifier.height(12.dp))
+            Text(
+                it,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                textAlign = TextAlign.Center
+            )
         }
     }
 }

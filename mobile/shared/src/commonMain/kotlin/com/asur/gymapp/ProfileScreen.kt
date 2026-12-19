@@ -8,6 +8,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -17,7 +20,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import io.github.jan.supabase.auth.auth
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import androidx.compose.animation.core.animateIntAsState
@@ -41,37 +43,43 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import kotlin.math.roundToInt
+import kotlin.coroutines.cancellation.CancellationException
 
 @Composable
-fun ProfileScreen(onNestedChange: (Boolean) -> Unit = {}) {
-    val scope = rememberCoroutineScope()
-    var streak by remember { mutableStateOf<StreakRow?>(null) }
-    var profile by remember { mutableStateOf<UserProfileRow?>(null) }
-    var weightKg by remember { mutableStateOf<Double?>(null) }
-    var workoutCount by remember { mutableStateOf(0) }
-    var loading by remember { mutableStateOf(true) }
-    var editing by remember { mutableStateOf(false) }
-    var showPhotos by remember { mutableStateOf(false) }
-    var showProgress by remember { mutableStateOf(false) }
-    var showNotifications by remember { mutableStateOf(false) }
-    var unreadCount by remember { mutableStateOf(0) }
-    var activeDates by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var showLogWeight by remember { mutableStateOf(false) }
+fun ProfileScreen(
+    onNestedChange: (Boolean) -> Unit = {},
+    // An initializer is required in common code; see NotificationsScreen.
+    viewModel: ProfileViewModel = viewModel { ProfileViewModel() },
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val data = state.data
+    val profile = data?.profile
+    val streak = data?.streak
+    val weightKg = data?.weightKg
+    val workoutCount = data?.workoutCount ?: 0
+    val unreadCount = data?.unreadCount ?: 0
+    val activeDates = data?.activeDates.orEmpty()
+
+    // Saveable, so rotating inside Progress, Photos, Notifications or the
+    // editor no longer drops back to the profile tab.
+    var editing by rememberSaveable { mutableStateOf(false) }
+    var showPhotos by rememberSaveable { mutableStateOf(false) }
+    var showProgress by rememberSaveable { mutableStateOf(false) }
+    var showNotifications by rememberSaveable { mutableStateOf(false) }
+    var showLogWeight by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(editing, showPhotos, showProgress, showNotifications, showLogWeight) {
         onNestedChange(editing || showPhotos || showProgress || showNotifications || showLogWeight)
     }
 
-    suspend fun loadAll() {
-        activeDates = fetchWorkoutDatesLastNDays(84)
-        streak = fetchStreak()
-        profile = fetchUserProfile()
-        weightKg = fetchLatestWeightKg()
-        workoutCount = fetchWorkoutCount()
-        unreadCount = fetchUnreadNotificationCount()
-        loading = false
+    // Once per visit to the tab, not on every rotation.
+    var refreshedThisVisit by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!refreshedThisVisit) {
+            refreshedThisVisit = true
+            viewModel.onShown()
+        }
     }
-    LaunchedEffect(Unit) { loadAll() }
 
     if (showProgress) {
         ProgressScreen(onBack = { showProgress = false })
@@ -84,7 +92,7 @@ fun ProfileScreen(onNestedChange: (Boolean) -> Unit = {}) {
     if (showNotifications) {
         NotificationsScreen(onBack = {
             showNotifications = false
-            scope.launch { unreadCount = fetchUnreadNotificationCount() }
+            viewModel.refreshUnreadCount()
         })
         return
     }
@@ -97,7 +105,7 @@ fun ProfileScreen(onNestedChange: (Boolean) -> Unit = {}) {
                 onBack = { editing = false },
                 onSaved = {
                     editing = false
-                    scope.launch { loadAll() }
+                    viewModel.load()
                 }
             )
         }
@@ -109,9 +117,21 @@ fun ProfileScreen(onNestedChange: (Boolean) -> Unit = {}) {
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)
         ) {
             Spacer(Modifier.height(28.dp))
-            if (loading) {
+            val loadError = state.loadError
+            if (state.loading && data == null) {
                 Box(modifier = Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                }
+            } else if (loadError != null) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text("Couldn't load your profile", style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp), fontWeight = FontWeight.Medium)
+                    Spacer(Modifier.height(6.dp))
+                    Text(loadError, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                    Spacer(Modifier.height(12.dp))
+                    TextButton(onClick = viewModel::load) { Text("Try again", color = MaterialTheme.colorScheme.primary) }
                 }
             } else {
                 val p = profile
@@ -246,7 +266,7 @@ fun ProfileScreen(onNestedChange: (Boolean) -> Unit = {}) {
                         }
                         HorizontalDivider(color = AppColors.Divider)
                         DetailRow("Height", p?.height_cm?.let { "${it.toInt()} cm" } ?: "—")
-                        DetailRow("Age", p?.date_of_birth?.let { "${ageFromDob(LocalDate.parse(it))}" } ?: "—")
+                        DetailRow("Age", ageLabel(p?.date_of_birth, LocalDate.parse(logDateForNow())))
                         DetailRow(
                             "Activity",
                             p?.activity_level?.let { runCatching { ActivityLevel.valueOf(it).label }.getOrNull() } ?: "—"
@@ -272,46 +292,36 @@ fun ProfileScreen(onNestedChange: (Boolean) -> Unit = {}) {
                         PrivacyToggleRow(
                             title = "Workouts",
                             subtitle = "Visible in your groups' feed",
-                            checked = p?.feed_visible_workouts ?: true,
-                            onCheckedChange = { visible ->
-                                scope.launch { updateFeedVisibleWorkouts(visible); loadAll() }
-                            }
+                            checked = PrivacySetting.WORKOUTS.isOn(p),
+                            onCheckedChange = { viewModel.onPrivacyChanged(PrivacySetting.WORKOUTS, it) }
                         )
                         HorizontalDivider(color = AppColors.Divider)
                         PrivacyToggleRow(
                             title = "Diet",
                             subtitle = "Visible in your groups' feed",
-                            checked = p?.feed_visible_diet ?: true,
-                            onCheckedChange = { visible ->
-                                scope.launch { updateFeedVisibleDiet(visible); loadAll() }
-                            }
+                            checked = PrivacySetting.DIET.isOn(p),
+                            onCheckedChange = { viewModel.onPrivacyChanged(PrivacySetting.DIET, it) }
                         )
                         HorizontalDivider(color = AppColors.Divider)
                         PrivacyToggleRow(
                             title = "Cardio",
                             subtitle = "Visible in your groups' feed",
-                            checked = p?.feed_visible_cardio ?: true,
-                            onCheckedChange = { visible ->
-                                scope.launch { updateFeedVisibleCardio(visible); loadAll() }
-                            }
+                            checked = PrivacySetting.CARDIO.isOn(p),
+                            onCheckedChange = { viewModel.onPrivacyChanged(PrivacySetting.CARDIO, it) }
                         )
                         HorizontalDivider(color = AppColors.Divider)
                         PrivacyToggleRow(
                             title = "\"Who's active today\"",
                             subtitle = "Show me in the status row on Home",
-                            checked = p?.show_in_status_row ?: true,
-                            onCheckedChange = { visible ->
-                                scope.launch { updateShowInStatusRow(visible); loadAll() }
-                            }
+                            checked = PrivacySetting.STATUS_ROW.isOn(p),
+                            onCheckedChange = { viewModel.onPrivacyChanged(PrivacySetting.STATUS_ROW, it) }
                         )
                         HorizontalDivider(color = AppColors.Divider)
                         PrivacyToggleRow(
                             title = "Leaderboard",
                             subtitle = "Appear in group rankings",
-                            checked = p?.show_on_leaderboard ?: true,
-                            onCheckedChange = { visible ->
-                                scope.launch { updateShowOnLeaderboard(visible); loadAll() }
-                            },
+                            checked = PrivacySetting.LEADERBOARD.isOn(p),
+                            onCheckedChange = { viewModel.onPrivacyChanged(PrivacySetting.LEADERBOARD, it) },
                             showDivider = false
                         )
                     }
@@ -329,9 +339,13 @@ fun ProfileScreen(onNestedChange: (Boolean) -> Unit = {}) {
                         ActionRow(Icons.Filled.PhotoCamera, "Progress photos", showDivider = false) { showPhotos = true }
                     }
                 }
+                state.actionError?.let {
+                    Spacer(Modifier.height(14.dp))
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(start = 4.dp))
+                }
                 Spacer(Modifier.height(22.dp))
                 Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    TextButton(onClick = { scope.launch { supabase.auth.signOut() } }) {
+                    TextButton(onClick = viewModel::onSignOut) {
                         Text("Sign out", style = MaterialTheme.typography.bodyMedium, color = AppColors.Destructive)
                     }
                 }
@@ -347,7 +361,7 @@ fun ProfileScreen(onNestedChange: (Boolean) -> Unit = {}) {
             onDismiss = { showLogWeight = false },
             onSaved = {
                 showLogWeight = false
-                scope.launch { loadAll() }
+                viewModel.load()
             }
         )
     }
@@ -362,31 +376,34 @@ fun EditProfileScreen(
     onSaved: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
-    var weightIsKg by remember { mutableStateOf(profile.unit_preference != "imperial") }
-    var heightIsCm by remember { mutableStateOf(profile.unit_preference != "imperial") }
-    var weightText by remember {
+    // Every field is saveable, so rotating mid-edit keeps what was typed.
+    // The enums are saved by name, which any platform can store.
+    var weightIsKg by rememberSaveable { mutableStateOf(profile.unit_preference != "imperial") }
+    var heightIsCm by rememberSaveable { mutableStateOf(profile.unit_preference != "imperial") }
+    var weightText by rememberSaveable {
         mutableStateOf(
             if (weightIsKg) currentWeightKg.oneDecimal()
-            else (currentWeightKg * 2.20462).oneDecimal()
+            else kgToLb(currentWeightKg).oneDecimal()
         )
     }
     val startCm = profile.height_cm ?: 170.0
-    var heightCmText by remember { mutableStateOf(startCm.roundToInt().toString()) }
-    var heightFtText by remember { mutableStateOf((startCm / 30.48).toInt().toString()) }
-    var heightInText by remember {
-        mutableStateOf(((startCm / 2.54) - (startCm / 30.48).toInt() * 12).roundToInt().toString())
-    }
-    var activityLevel by remember { mutableStateOf(profile.activity_level?.let { runCatching { ActivityLevel.valueOf(it) }.getOrNull() }) }
-    var goal by remember { mutableStateOf(profile.goal?.let { runCatching { Goal.valueOf(it) }.getOrNull() }) }
-    var showActivitySheet by remember { mutableStateOf(false) }
-    var showGoalSheet by remember { mutableStateOf(false) }
-    var showDiscardDialog by remember { mutableStateOf(false) }
+    val startFeetInches = cmToFeetInches(startCm)
+    var heightCmText by rememberSaveable { mutableStateOf(startCm.roundToInt().toString()) }
+    var heightFtText by rememberSaveable { mutableStateOf(startFeetInches.feet.toString()) }
+    var heightInText by rememberSaveable { mutableStateOf(startFeetInches.inches.toString()) }
+    var activityName by rememberSaveable { mutableStateOf(profile.activity_level) }
+    var goalName by rememberSaveable { mutableStateOf(profile.goal) }
+    val activityLevel = activityName?.let { runCatching { ActivityLevel.valueOf(it) }.getOrNull() }
+    val goal = goalName?.let { runCatching { Goal.valueOf(it) }.getOrNull() }
+    var showActivitySheet by rememberSaveable { mutableStateOf(false) }
+    var showGoalSheet by rememberSaveable { mutableStateOf(false) }
+    var showDiscardDialog by rememberSaveable { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
-    var dirty by remember { mutableStateOf(false) }
+    var errorMessage by rememberSaveable { mutableStateOf<String?>(null) }
+    var dirty by rememberSaveable { mutableStateOf(false) }
     fun resolvedWeightKg(): Double? {
         val v = weightText.toDoubleOrNull() ?: return null
-        return if (weightIsKg) v else v / 2.20462
+        return if (weightIsKg) v else lbToKg(v)
     }
     fun resolvedHeightCm(): Double? {
         return if (heightIsCm) {
@@ -394,7 +411,7 @@ fun EditProfileScreen(
         } else {
             val ft = heightFtText.toIntOrNull() ?: return null
             val inch = heightInText.toIntOrNull() ?: 0
-            (ft * 12 + inch) * 2.54
+            feetInchesToCm(ft, inch)
         }
     }
     fun attemptBack() {
@@ -441,7 +458,7 @@ fun EditProfileScreen(
                                 if (toKg != weightIsKg) {
                                     val v = weightText.toDoubleOrNull()
                                     if (v != null) {
-                                        weightText = if (toKg) (v / 2.20462).oneDecimal() else (v * 2.20462).oneDecimal()
+                                        weightText = if (toKg) lbToKg(v).oneDecimal() else kgToLb(v).oneDecimal()
                                     }
                                     weightIsKg = toKg
                                 }
@@ -484,11 +501,12 @@ fun EditProfileScreen(
                                     if (toCm) {
                                         val ft = heightFtText.toIntOrNull() ?: 0
                                         val inch = heightInText.toIntOrNull() ?: 0
-                                        heightCmText = ((ft * 12 + inch) * 2.54).roundToInt().toString()
+                                        heightCmText = feetInchesToCm(ft, inch).roundToInt().toString()
                                     } else {
                                         val cm = heightCmText.toDoubleOrNull() ?: 0.0
-                                        heightFtText = (cm / 30.48).toInt().toString()
-                                        heightInText = ((cm / 2.54) - (cm / 30.48).toInt() * 12).roundToInt().toString()
+                                        val fi = cmToFeetInches(cm)
+                                        heightFtText = fi.feet.toString()
+                                        heightInText = fi.inches.toString()
                                     }
                                     heightIsCm = toCm
                                 }
@@ -520,20 +538,19 @@ fun EditProfileScreen(
             onClick = {
                 val kg = resolvedWeightKg()
                 val cm = resolvedHeightCm()
-                if (kg == null || cm == null || activityLevel == null || goal == null) {
-                    errorMessage = "Fill in every field before saving"
-                    return@Button
-                }
-                if (kg < 20 || kg > 400 || cm < 90 || cm > 250) {
-                    errorMessage = "Those numbers look off — check weight and height"
+                val problem = profileEditError(kg, cm, activityLevel, goal)
+                if (problem != null || kg == null || cm == null || activityLevel == null || goal == null) {
+                    errorMessage = problem
                     return@Button
                 }
                 scope.launch {
                     saving = true
                     errorMessage = null
                     try {
-                        updateProfileDetails(kg, cm, activityLevel!!.name, goal!!.name)
+                        updateProfileDetails(kg, cm, activityLevel.name, goal.name)
                         onSaved()
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         errorMessage = "Couldn't save. ${e.message}"
                     } finally {
@@ -560,7 +577,7 @@ fun EditProfileScreen(
             options = ActivityLevel.entries.map { it.label },
             selectedIndex = ActivityLevel.entries.indexOf(activityLevel),
             onDismiss = { showActivitySheet = false },
-            onSelect = { activityLevel = ActivityLevel.entries[it]; dirty = true; showActivitySheet = false }
+            onSelect = { activityName = ActivityLevel.entries[it].name; dirty = true; showActivitySheet = false }
         )
     }
     if (showGoalSheet) {
@@ -569,7 +586,7 @@ fun EditProfileScreen(
             options = Goal.entries.map { it.label },
             selectedIndex = Goal.entries.indexOf(goal),
             onDismiss = { showGoalSheet = false },
-            onSelect = { goal = Goal.entries[it]; dirty = true; showGoalSheet = false }
+            onSelect = { goalName = Goal.entries[it].name; dirty = true; showGoalSheet = false }
         )
     }
     if (showDiscardDialog) {
@@ -828,6 +845,8 @@ private fun LogWeightSheet(currentWeightKg: Double?, onDismiss: () -> Unit, onSa
                             try {
                                 logWeightQuick(weight!!)
                                 onSaved()
+                            } catch (e: CancellationException) {
+                                throw e
                             } catch (e: Exception) {
                                 errorMessage = "Couldn't save. ${e.message}"
                             } finally {

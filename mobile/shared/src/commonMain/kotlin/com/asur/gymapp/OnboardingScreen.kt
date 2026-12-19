@@ -13,21 +13,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.launch
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlin.math.roundToInt
-import kotlin.time.Clock
 
-private enum class Step { WEIGHT, HEIGHT, DOB, GENDER, ACTIVITY, GOAL, REVIEW }
 private val months = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
-
-private fun daysInMonth(monthIndex: Int, year: Int): Int = when (monthIndex) {
-    1 -> if (year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)) 29 else 28
-    3, 5, 8, 10 -> 30
-    else -> 31
-}
 
 private fun formatTwoDecimal(value: Double): String {
     val scaled = (value * 100).roundToInt()
@@ -37,31 +27,24 @@ private fun formatTwoDecimal(value: Double): String {
 }
 
 @Composable
-fun OnboardingScreen(onComplete: () -> Unit) {
-    val scope = rememberCoroutineScope()
-    var step by remember { mutableStateOf(Step.WEIGHT) }
-    var weightKg by remember { mutableStateOf(70.0) }
-    var heightCm by remember { mutableStateOf(170.0) }
-    val currentYear = remember { Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date.year }
-    var dobDay by remember { mutableStateOf(1) }
-    var dobMonthIndex by remember { mutableStateOf(0) }
-    var dobYear by remember { mutableStateOf(currentYear - 25) }
-    var gender by remember { mutableStateOf<String?>(null) }
-    var activityLevel by remember { mutableStateOf<ActivityLevel?>(null) }
-    var goal by remember { mutableStateOf<Goal?>(null) }
-    var saving by remember { mutableStateOf(false) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
+fun OnboardingScreen(
+    onComplete: () -> Unit,
+    // An initializer is required in common code; see NotificationsScreen.
+    viewModel: OnboardingViewModel = viewModel { OnboardingViewModel() },
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val step = state.step
+    val answers = state.answers
 
-    // Clamp the selected day whenever month/year changes so an invalid
-    // date (e.g. Feb 31) can never reach LocalDate construction on Review.
-    LaunchedEffect(dobMonthIndex, dobYear) {
-        val maxDay = daysInMonth(dobMonthIndex, dobYear)
-        if (dobDay > maxDay) dobDay = maxDay
+    LaunchedEffect(state.completed) {
+        if (state.completed) {
+            onComplete()
+            viewModel.onCompletionHandled()
+        }
     }
 
-    fun next(target: Step) { step = target }
-    val stepIndex = Step.entries.indexOf(step)
-    val progress = (stepIndex + 1).toFloat() / Step.entries.size
+    val stepIndex = step.ordinal
+    val progress = (stepIndex + 1).toFloat() / OnboardingStep.entries.size
 
     Column(
         modifier = Modifier
@@ -79,88 +62,88 @@ fun OnboardingScreen(onComplete: () -> Unit) {
         Spacer(Modifier.height(28.dp))
 
         StepHeader(when (step) {
-            Step.WEIGHT -> "Your weight"
-            Step.HEIGHT -> "Your height"
-            Step.DOB -> "Your date of birth"
-            Step.GENDER -> "Gender"
-            Step.ACTIVITY -> "Activity level"
-            Step.GOAL -> "Goal"
-            Step.REVIEW -> "Review"
+            OnboardingStep.WEIGHT -> "Your weight"
+            OnboardingStep.HEIGHT -> "Your height"
+            OnboardingStep.DOB -> "Your date of birth"
+            OnboardingStep.GENDER -> "Gender"
+            OnboardingStep.ACTIVITY -> "Activity level"
+            OnboardingStep.GOAL -> "Goal"
+            OnboardingStep.REVIEW -> "Review"
         })
 
         Spacer(Modifier.height(40.dp))
 
         when (step) {
-            Step.WEIGHT -> {
+            OnboardingStep.WEIGHT -> {
                 Column(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                    WeightPicker(weightKg = weightKg, onWeightKgChange = { weightKg = it })
+                    WeightPicker(weightKg = answers.weightKg, onWeightKgChange = { kg -> viewModel.update { it.copy(weightKg = kg) } })
                 }
-                PrimaryButton(label = "Next", onClick = { next(Step.HEIGHT) })
+                PrimaryButton(label = "Next", onClick = viewModel::onNext)
             }
-            Step.HEIGHT -> {
+            OnboardingStep.HEIGHT -> {
                 Column(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                    HeightPicker(heightCm = heightCm, onHeightCmChange = { heightCm = it })
+                    HeightPicker(heightCm = answers.heightCm, onHeightCmChange = { cm -> viewModel.update { it.copy(heightCm = cm) } })
                 }
-                NavRow(onBack = { next(Step.WEIGHT) }, onNext = { next(Step.DOB) })
+                NavRow(onBack = viewModel::onBack, onNext = viewModel::onNext)
             }
-            Step.DOB -> {
-                val dayOptions = (1..daysInMonth(dobMonthIndex, dobYear)).toList()
-                val yearOptions = ((currentYear - 100)..(currentYear - 10)).toList().reversed()
+            OnboardingStep.DOB -> {
+                val dayOptions = (1..daysInMonth(answers.dobMonthIndex, answers.dobYear)).toList()
+                val yearOptions = viewModel.yearOptions
                 Column(modifier = Modifier.fillMaxWidth().weight(1f)) {
                     Row(modifier = Modifier.fillMaxWidth()) {
                         WheelPicker(
                             items = dayOptions,
-                            selectedIndex = (dobDay - 1).coerceIn(0, dayOptions.lastIndex),
-                            onSelectedIndexChange = { dobDay = dayOptions[it] },
+                            selectedIndex = (answers.dobDay - 1).coerceIn(0, dayOptions.lastIndex),
+                            onSelectedIndexChange = { i -> viewModel.update { it.withDobDay(dayOptions[i]) } },
                             itemLabel = { "$it" },
                             modifier = Modifier.weight(1f)
                         )
                         WheelPicker(
                             items = months,
-                            selectedIndex = dobMonthIndex,
-                            onSelectedIndexChange = { dobMonthIndex = it },
+                            selectedIndex = answers.dobMonthIndex,
+                            onSelectedIndexChange = { i -> viewModel.update { it.withDobMonth(i) } },
                             itemLabel = { it },
                             modifier = Modifier.weight(1f)
                         )
                         WheelPicker(
                             items = yearOptions,
-                            selectedIndex = yearOptions.indexOf(dobYear).coerceAtLeast(0),
-                            onSelectedIndexChange = { dobYear = yearOptions[it] },
+                            selectedIndex = yearOptions.indexOf(answers.dobYear).coerceAtLeast(0),
+                            onSelectedIndexChange = { i -> viewModel.update { it.withDobYear(yearOptions[i]) } },
                             itemLabel = { "$it" },
                             modifier = Modifier.weight(1f)
                         )
                     }
                 }
-                NavRow(onBack = { next(Step.HEIGHT) }, onNext = { next(Step.GENDER) })
+                NavRow(onBack = viewModel::onBack, onNext = viewModel::onNext)
             }
-            Step.GENDER -> {
+            OnboardingStep.GENDER -> {
                 Column(modifier = Modifier.fillMaxWidth().weight(1f)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        GenderCard("♂", "Male", gender == "male", { gender = "male" }, Modifier.weight(1f))
-                        GenderCard("♀", "Female", gender == "female", { gender = "female" }, Modifier.weight(1f))
-                        GenderCard("⚧", "Other", gender == "other", { gender = "other" }, Modifier.weight(1f))
+                        GenderCard("♂", "Male", answers.gender == "male", { viewModel.update { it.copy(gender = "male") } }, Modifier.weight(1f))
+                        GenderCard("♀", "Female", answers.gender == "female", { viewModel.update { it.copy(gender = "female") } }, Modifier.weight(1f))
+                        GenderCard("⚧", "Other", answers.gender == "other", { viewModel.update { it.copy(gender = "other") } }, Modifier.weight(1f))
                     }
                 }
-                NavRow(onBack = { next(Step.DOB) }, onNext = { next(Step.ACTIVITY) }, nextEnabled = gender != null)
+                NavRow(onBack = viewModel::onBack, onNext = viewModel::onNext, nextEnabled = answers.canLeave(step))
             }
-            Step.ACTIVITY -> {
+            OnboardingStep.ACTIVITY -> {
                 Column(modifier = Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     ActivityLevel.entries.forEach { level ->
-                        SelectableCard(level.label, activityLevel == level, { activityLevel = level })
+                        SelectableCard(level.label, answers.activityLevel == level, { viewModel.update { it.copy(activityLevel = level) } })
                     }
                 }
-                NavRow(onBack = { next(Step.GENDER) }, onNext = { next(Step.GOAL) }, nextEnabled = activityLevel != null)
+                NavRow(onBack = viewModel::onBack, onNext = viewModel::onNext, nextEnabled = answers.canLeave(step))
             }
-            Step.GOAL -> {
+            OnboardingStep.GOAL -> {
                 Column(modifier = Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Goal.entries.forEach { g ->
-                        SelectableCard(g.label, goal == g, { goal = g })
+                        SelectableCard(g.label, answers.goal == g, { viewModel.update { it.copy(goal = g) } })
                     }
                 }
-                NavRow(onBack = { next(Step.ACTIVITY) }, onNext = { next(Step.REVIEW) }, nextEnabled = goal != null)
+                NavRow(onBack = viewModel::onBack, onNext = viewModel::onNext, nextEnabled = answers.canLeave(step))
             }
-            Step.REVIEW -> {
-                val dob = LocalDate(dobYear, dobMonthIndex + 1, dobDay)
+            OnboardingStep.REVIEW -> {
+                val dob = answers.dateOfBirth
                 Column(modifier = Modifier.fillMaxWidth().weight(1f)) {
                     Column(
                         modifier = Modifier.fillMaxWidth()
@@ -168,54 +151,34 @@ fun OnboardingScreen(onComplete: () -> Unit) {
                             .background(MaterialTheme.colorScheme.surface)
                             .padding(horizontal = 16.dp)
                     ) {
-                        ReviewRow("Weight", "${formatTwoDecimal(weightKg)} kg")
-                        ReviewRow("Height", "${heightCm.roundToInt()} cm")
+                        ReviewRow("Weight", "${formatTwoDecimal(answers.weightKg)} kg")
+                        ReviewRow("Height", "${answers.heightCm.roundToInt()} cm")
                         ReviewRow("Date of birth", "$dob")
                         ReviewRow("Age", "${ageFromDob(dob)}")
-                        ReviewRow("Gender", gender?.replaceFirstChar { it.uppercase() } ?: "—")
-                        ReviewRow("Activity", activityLevel?.label ?: "—")
-                        ReviewRow("Goal", goal?.label ?: "—", showDivider = false)
+                        ReviewRow("Gender", answers.gender?.replaceFirstChar { it.uppercase() } ?: "—")
+                        ReviewRow("Activity", answers.activityLevel?.label ?: "—")
+                        ReviewRow("Goal", answers.goal?.label ?: "—", showDivider = false)
                     }
-                    errorMessage?.let {
+                    state.error?.let {
                         Spacer(Modifier.height(16.dp))
                         Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     }
                 }
                 Row {
                     OutlinedButton(
-                        onClick = { next(Step.GOAL) },
+                        onClick = viewModel::onBack,
                         modifier = Modifier.weight(1f).height(52.dp),
                         shape = MaterialTheme.shapes.medium
                     ) { Text("Back") }
                     Spacer(Modifier.width(12.dp))
                     Button(
-                        onClick = {
-                            scope.launch {
-                                saving = true
-                                errorMessage = null
-                                try {
-                                    completeOnboarding(
-                                        weightKg = weightKg,
-                                        heightCm = heightCm,
-                                        dateOfBirth = dob.toString(),
-                                        gender = gender!!,
-                                        activityLevel = activityLevel!!.name,
-                                        goal = goal!!.name
-                                    )
-                                    onComplete()
-                                } catch (e: Exception) {
-                                    errorMessage = "Couldn't save your details. ${e.message}"
-                                } finally {
-                                    saving = false
-                                }
-                            }
-                        },
-                        enabled = !saving,
+                        onClick = viewModel::onFinish,
+                        enabled = !state.saving,
                         modifier = Modifier.weight(1f).height(52.dp),
                         shape = MaterialTheme.shapes.medium,
                         elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = AppColors.OnAccent)
-                    ) { Text(if (saving) "Saving" else "Finish", fontWeight = FontWeight.Medium) }
+                    ) { Text(if (state.saving) "Saving" else "Finish", fontWeight = FontWeight.Medium) }
                 }
             }
         }

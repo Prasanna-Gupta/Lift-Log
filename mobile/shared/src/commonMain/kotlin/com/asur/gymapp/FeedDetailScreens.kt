@@ -18,18 +18,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.jan.supabase.auth.auth
 
 @Composable
-fun WorkoutDetailScreen(workoutId: String, onBack: () -> Unit) {
-    var header by remember { mutableStateOf<Pair<WorkoutDetailHeader, UserProfileRow?>?>(null) }
-    var sets by remember { mutableStateOf<List<SetWithExercise>>(emptyList()) }
-    var loading by remember { mutableStateOf(true) }
-    LaunchedEffect(workoutId) {
-        header = fetchWorkoutDetail(workoutId)
-        sets = fetchWorkoutSetsDetail(workoutId)
-        loading = false
-    }
+fun WorkoutDetailScreen(
+    workoutId: String,
+    onBack: () -> Unit,
+    // An initializer is required in common code; see NotificationsScreen.
+    viewModel: WorkoutDetailViewModel = viewModel { WorkoutDetailViewModel() },
+) {
+    val shown by viewModel.uiState.collectAsStateWithLifecycle()
+    // Until show() runs, the ViewModel may still hold the last workout opened.
+    val state = if (shown.id == workoutId) shown.state else DetailState.Loading
+    LaunchedEffect(workoutId) { viewModel.show(workoutId) }
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 18.dp),
@@ -41,19 +44,15 @@ fun WorkoutDetailScreen(workoutId: String, onBack: () -> Unit) {
                 modifier = Modifier.size(22.dp).clickable(onClick = onBack)
             )
         }
-        if (loading) {
-            Box(modifier = Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+        val detail = when (val current = state) {
+            is DetailState.Loaded -> current.value
+            else -> {
+                DetailPlaceholder(current, notFoundText = "Couldn't load this workout", onRetry = viewModel::retry)
+                return
             }
-            return
         }
-        if (header == null) {
-            Box(modifier = Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
-                Text("Couldn't load this workout", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            return
-        }
-        val (workout, owner) = header!!
+        val workout = detail.header
+        val owner = detail.owner
         val isOwnWorkout = workout.user_id == supabase.auth.currentUserOrNull()?.id
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
@@ -82,14 +81,13 @@ fun WorkoutDetailScreen(workoutId: String, onBack: () -> Unit) {
             }
         }
         Spacer(Modifier.height(20.dp))
-        val grouped = sets.groupBy { it.exercise_id }
         LazyColumn(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             contentPadding = PaddingValues(bottom = 120.dp)
         ) {
-            items(grouped.entries.toList(), key = { it.key }) { (_, exerciseSets) ->
-                val exerciseName = exerciseSets.firstOrNull()?.exercises?.name ?: "Exercise"
+            items(detail.exercises, key = { it.exerciseId }) { exercise ->
+                val exerciseName = exercise.name
                 Column(
                     modifier = Modifier.fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
@@ -103,7 +101,7 @@ fun WorkoutDetailScreen(workoutId: String, onBack: () -> Unit) {
                         Text("KG", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.5.sp))
                         Text("REPS", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.5.sp))
                     }
-                    exerciseSets.sortedBy { it.set_number }.forEach { set ->
+                    exercise.sets.forEach { set ->
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
                             Box(
                                 modifier = Modifier.size(26.dp).clip(RoundedCornerShape(7.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
@@ -123,13 +121,14 @@ fun WorkoutDetailScreen(workoutId: String, onBack: () -> Unit) {
 }
 
 @Composable
-fun DietDetailScreen(dietLogId: String, onBack: () -> Unit) {
-    var result by remember { mutableStateOf<Pair<DietLogRow, UserProfileRow?>?>(null) }
-    var loading by remember { mutableStateOf(true) }
-    LaunchedEffect(dietLogId) {
-        result = fetchDietLogDetail(dietLogId)
-        loading = false
-    }
+fun DietDetailScreen(
+    dietLogId: String,
+    onBack: () -> Unit,
+    viewModel: DietDetailViewModel = viewModel { DietDetailViewModel() },
+) {
+    val shown by viewModel.uiState.collectAsStateWithLifecycle()
+    val state = if (shown.id == dietLogId) shown.state else DetailState.Loading
+    LaunchedEffect(dietLogId) { viewModel.show(dietLogId) }
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 18.dp),
@@ -141,19 +140,13 @@ fun DietDetailScreen(dietLogId: String, onBack: () -> Unit) {
                 modifier = Modifier.size(22.dp).clickable(onClick = onBack)
             )
         }
-        if (loading) {
-            Box(modifier = Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+        val (log, owner) = when (val current = state) {
+            is DetailState.Loaded -> current.value
+            else -> {
+                DetailPlaceholder(current, notFoundText = "Couldn't load this entry", onRetry = viewModel::retry)
+                return
             }
-            return
         }
-        if (result == null) {
-            Box(modifier = Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
-                Text("Couldn't load this entry", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            return
-        }
-        val (log, owner) = result!!
         val isOwnLog = log.user_id == supabase.auth.currentUserOrNull()?.id
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -191,6 +184,25 @@ fun DietDetailScreen(dietLogId: String, onBack: () -> Unit) {
                 log.fat_g?.let { MacroRow("Fat", "${it.oneDecimal()} g") }
                 log.fiber_g?.let { MacroRow("Fiber", "${it.oneDecimal()} g", showDivider = false) }
             }
+        }
+    }
+}
+
+/** The spinner, not-found message or error with a retry, for either detail screen. */
+@Composable
+private fun DetailPlaceholder(state: DetailState<*>, notFoundText: String, onRetry: () -> Unit) {
+    Box(modifier = Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
+        when (state) {
+            is DetailState.Failed -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(notFoundText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(6.dp))
+                Text(state.message, style = MaterialTheme.typography.bodySmall, color = AppColors.TextTertiary)
+                Spacer(Modifier.height(8.dp))
+                TextButton(onClick = onRetry) { Text("Try again", color = MaterialTheme.colorScheme.primary) }
+            }
+            is DetailState.NotFound ->
+                Text(notFoundText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            else -> CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
         }
     }
 }

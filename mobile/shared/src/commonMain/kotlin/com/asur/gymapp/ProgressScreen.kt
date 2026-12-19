@@ -14,6 +14,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -22,26 +23,30 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.datetime.DatePeriod
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.number
 import kotlinx.datetime.isoDayNumber
-import kotlinx.datetime.minus
-import kotlinx.datetime.plus
-
-private enum class Range(val label: String) {
-    WEEK("Week"), MONTH("Month"), ALL("All time")
-}
 
 @Composable
-fun ProgressScreen(onBack: () -> Unit) {
-    var summary by remember { mutableStateOf<ProgressSummary?>(null) }
-    var loading by remember { mutableStateOf(true) }
-    var range by remember { mutableStateOf(Range.WEEK) }
+fun ProgressScreen(
+    onBack: () -> Unit,
+    // An initializer is required in common code; see NotificationsScreen.
+    viewModel: ProgressViewModel = viewModel { ProgressViewModel() },
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val range = state.range
+    val content = state.content
 
+    // Once per visit. The flag is saveable, so it survives rotation (no
+    // refetch) but starts false again the next time the screen is opened.
+    var refreshedThisVisit by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        summary = fetchProgressSummary()
-        loading = false
+        if (!refreshedThisVisit) {
+            refreshedThisVisit = true
+            viewModel.onShown()
+        }
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -63,27 +68,51 @@ fun ProgressScreen(onBack: () -> Unit) {
             )
         }
 
-        if (loading) {
-            Box(modifier = Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+        val s = when (content) {
+            is ProgressContent.Loading -> {
+                Box(modifier = Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                }
+                return@Column
             }
-            return@Column
+            is ProgressContent.Failed -> {
+                // This used to be an uncaught fetch: offline, the app crashed.
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 40.dp, vertical = 48.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        "Couldn't load your progress",
+                        style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp),
+                        fontWeight = FontWeight.Medium
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        content.message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    TextButton(onClick = viewModel::load) { Text("Try again", color = MaterialTheme.colorScheme.primary) }
+                }
+                return@Column
+            }
+            is ProgressContent.Loaded -> content.summary
         }
-
-        val s = summary ?: return@Column
         val maxRM = s.prs.maxOfOrNull { it.weight } ?: 1.0
 
         val rangeVolume = when (range) {
-            Range.WEEK -> s.volumeThisWeek
-            Range.MONTH -> s.volumeThisMonth
-            Range.ALL -> s.totalVolumeAllTime
+            ProgressRange.WEEK -> s.volumeThisWeek
+            ProgressRange.MONTH -> s.volumeThisMonth
+            ProgressRange.ALL -> s.totalVolumeAllTime
         }
         val rangeWorkouts = when (range) {
-            Range.WEEK -> s.workoutsThisWeek
-            Range.MONTH -> s.workoutsThisMonth
-            Range.ALL -> null
+            ProgressRange.WEEK -> s.workoutsThisWeek
+            ProgressRange.MONTH -> s.workoutsThisMonth
+            ProgressRange.ALL -> null
         }
-        val deltaPercent = if (range == Range.WEEK && s.volumeLastWeek > 0.0) {
+        val deltaPercent = if (range == ProgressRange.WEEK && s.volumeLastWeek > 0.0) {
             ((s.volumeThisWeek - s.volumeLastWeek) / s.volumeLastWeek * 100).toInt()
         } else null
 
@@ -98,13 +127,13 @@ fun ProgressScreen(onBack: () -> Unit) {
                         .background(MaterialTheme.colorScheme.surface)
                         .padding(3.dp)
                 ) {
-                    Range.entries.forEach { r ->
+                    ProgressRange.entries.forEach { r ->
                         val active = r == range
                         Box(
                             modifier = Modifier.weight(1f)
                                 .clip(RoundedCornerShape(9.dp))
                                 .background(if (active) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
-                                .clickable { range = r }
+                                .clickable { viewModel.onRangeSelected(r) }
                                 .padding(vertical = 8.dp),
                             contentAlignment = Alignment.Center
                         ) {
@@ -134,17 +163,17 @@ fun ProgressScreen(onBack: () -> Unit) {
                         ) {
                             Text(
                                 when (range) {
-                                    Range.WEEK -> "Volume this week"
-                                    Range.MONTH -> "Volume this month"
-                                    Range.ALL -> "Volume all time"
+                                    ProgressRange.WEEK -> "Volume this week"
+                                    ProgressRange.MONTH -> "Volume this month"
+                                    ProgressRange.ALL -> "Volume all time"
                                 },
                                 style = MaterialTheme.typography.labelSmall
                             )
                             Text(
                                 when (range) {
-                                    Range.WEEK -> "by day"
-                                    Range.MONTH -> "by week"
-                                    Range.ALL -> "by month"
+                                    ProgressRange.WEEK -> "by day"
+                                    ProgressRange.MONTH -> "by week"
+                                    ProgressRange.ALL -> "by month"
                                 },
                                 style = MaterialTheme.typography.labelSmall
                             )
@@ -177,24 +206,19 @@ fun ProgressScreen(onBack: () -> Unit) {
 
                         Spacer(Modifier.height(18.dp))
                         when (range) {
-                            Range.WEEK -> {
-                                val today = LocalDate.parse(logDateForNow())
-                                val monday = today.minus(DatePeriod(days = today.dayOfWeek.isoDayNumber - 1))
-                                VolumeBarChart(
-                                    bars = (0..6).map { off ->
-                                        val d = monday.plus(DatePeriod(days = off))
-                                        d to (s.dailyVolumeLast7[d] ?: 0.0)
-                                    },
-                                    labelFor = { it.dayOfWeek.name.take(1) },
-                                    highlightIndex = today.dayOfWeek.isoDayNumber - 1
-                                )
-                            }
-                            Range.MONTH -> VolumeBarChart(
+                            ProgressRange.WEEK -> VolumeBarChart(
+                                // The summary's own day, not the clock's, so the
+                                // bars can't disagree with the totals above them.
+                                bars = weekChartBars(s),
+                                labelFor = { it.dayOfWeek.name.take(1) },
+                                highlightIndex = s.today.dayOfWeek.isoDayNumber - 1
+                            )
+                            ProgressRange.MONTH -> VolumeBarChart(
                                 bars = s.weeklyVolumeThisMonth,
                                 labelFor = { d -> "W${s.weeklyVolumeThisMonth.indexOfFirst { it.first == d } + 1}" },
                                 highlightIndex = s.weeklyVolumeThisMonth.lastIndex
                             )
-                            Range.ALL -> VolumeBarChart(
+                            ProgressRange.ALL -> VolumeBarChart(
                                 bars = s.monthlyVolumeAllTime,
                                 labelFor = { monthInitial(it.month.number) },
                                 highlightIndex = s.monthlyVolumeAllTime.lastIndex
@@ -226,14 +250,7 @@ fun ProgressScreen(onBack: () -> Unit) {
                                 )
                             }
                             Spacer(Modifier.height(18.dp))
-                            val filteredWeights = remember(s.weightHistory, range) {
-                                val cutoff = when (range) {
-                                    Range.WEEK -> LocalDate.parse(logDateForNow()).minus(DatePeriod(days = 6))
-                                    Range.MONTH -> LocalDate.parse(logDateForNow()).minus(DatePeriod(days = 29))
-                                    Range.ALL -> null
-                                }
-                                if (cutoff == null) s.weightHistory else s.weightHistory.filter { it.first >= cutoff }
-                            }
+                            val filteredWeights = remember(s, range) { weightsInRange(s, range) }
                             WeightTrendChart(points = filteredWeights)
                         }
                     }

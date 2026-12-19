@@ -2,6 +2,7 @@ package com.asur.gymapp
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -42,19 +43,34 @@ class NotificationsViewModel(
     private val _uiState = MutableStateFlow<NotificationsUiState>(NotificationsUiState.Loading)
     val uiState: StateFlow<NotificationsUiState> = _uiState.asStateFlow()
 
-    init {
-        load()
+    private var loadJob: Job? = null
+
+    /**
+     * Called once per visit to the screen. The ViewModel outlives the screen,
+     * so loading only in `init` showed the list from the first visit forever.
+     * With a list already on screen this refreshes it quietly underneath.
+     */
+    fun onShown() {
+        refresh(quiet = _uiState.value is NotificationsUiState.Loaded)
     }
 
     fun load() {
-        _uiState.value = NotificationsUiState.Loading
-        viewModelScope.launch {
-            _uiState.value = try {
-                NotificationsUiState.Loaded(fetch())
+        refresh(quiet = false)
+    }
+
+    private fun refresh(quiet: Boolean) {
+        loadJob?.cancel()
+        if (!quiet) _uiState.value = NotificationsUiState.Loading
+        loadJob = viewModelScope.launch {
+            try {
+                _uiState.value = NotificationsUiState.Loaded(fetch())
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                NotificationsUiState.Failed(e.message ?: "Couldn't load notifications")
+                // A failed quiet refresh keeps the list that's already showing.
+                if (!quiet || _uiState.value !is NotificationsUiState.Loaded) {
+                    _uiState.value = NotificationsUiState.Failed(e.message ?: "Couldn't load notifications")
+                }
             }
         }
     }

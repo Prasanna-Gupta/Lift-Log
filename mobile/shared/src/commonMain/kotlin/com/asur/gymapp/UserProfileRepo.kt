@@ -42,6 +42,13 @@ suspend fun completeOnboarding(
     goal: String
 ) {
     val userId = supabase.auth.currentUserOrNull()?.id ?: error("Not logged in")
+    // Weight first. The profile update is what marks onboarding done, so it
+    // goes last: if the weight failed after it, the user was let into the app
+    // with no weight, and the diet log asked them to complete a profile that
+    // onboarding would never show again. Both steps are safe to repeat.
+    supabase.postgrest.from("body_weight_logs").upsert(
+        BodyWeightInsert(user_id = userId, weight_kg = weightKg, date = logDateForNow())
+    ) { onConflict = "user_id, date" }
     supabase.postgrest.from("users").update(
         UserProfileUpdate(
             height_cm = heightCm,
@@ -52,9 +59,6 @@ suspend fun completeOnboarding(
             onboarding_completed = true
         )
     ) { filter { eq("id", userId) } }
-    supabase.postgrest.from("body_weight_logs").upsert(
-        BodyWeightInsert(user_id = userId, weight_kg = weightKg, date = logDateForNow())
-    ) { onConflict = "user_id, date" }
 }
 
 suspend fun fetchStreak(): StreakRow? {
