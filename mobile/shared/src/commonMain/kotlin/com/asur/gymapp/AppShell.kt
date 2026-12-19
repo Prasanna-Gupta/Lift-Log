@@ -1,5 +1,11 @@
 package com.asur.gymapp
 
+import com.asur.gymapp.diet.DietLogScreen
+import com.asur.gymapp.feed.HomeFeedScreen
+import com.asur.gymapp.profile.ProfileScreen
+import com.asur.gymapp.ui.AppColors
+import com.asur.gymapp.workout.LogWorkoutScreen
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
