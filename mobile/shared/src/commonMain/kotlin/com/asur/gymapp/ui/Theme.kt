@@ -46,6 +46,7 @@ object AppColors {
     val OnAccent = Color(0xFF120B33)            // text/icons on top of Accent
     val AccentContainer = Color(0xFF262144)     // selected chips, icon circles
     val AccentContainerDim = Color(0xFF1C1932)  // subtler tinted surface
+    val OnAccentContainer = Color(0xFFC9C0FF)   // initials/icons on AccentContainer
 
     val NavBar = Color(0xFF13121B)
     val TextTertiary = Color(0xFF7D7992)

@@ -55,7 +55,13 @@ fun AppShell() {
             .windowInsetsPadding(WindowInsets.statusBars)
     ) {
         when (currentTab) {
-            Tab.HOME -> HomeFeedScreen(onNestedChange = { homeNested = it })
+            Tab.HOME -> HomeFeedScreen(
+                onNestedChange = { homeNested = it },
+                onLogWorkout = {
+                    logSection = LogSection.WORKOUT
+                    currentTab = Tab.LOG
+                }
+            )
             Tab.LOG -> {
                 Column {
                     if (!logNested) {
