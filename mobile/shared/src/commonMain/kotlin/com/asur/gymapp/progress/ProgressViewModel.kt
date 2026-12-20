@@ -102,16 +102,28 @@ fun weightsInRange(summary: ProgressSummary, range: ProgressRange): List<Pair<Lo
 }
 
 /**
- * The chip on the body weight card: "−0.6 kg this week", "+0.4 kg this month",
- * "−0.9 kg since Sep 14". Null with fewer than two weigh-ins, since there's no
- * change to show.
+ * "vs last week" on the volume card: this week so far against last week up to
+ * the same weekday. Comparing against all of last week made every Monday read
+ * as a big drop. Null when last week had nothing by this point to compare with.
+ */
+fun weekOverWeekPercent(summary: ProgressSummary): Int? {
+    val before = summary.volumeLastWeekToDate
+    if (before <= 0.0) return null
+    return ((summary.volumeThisWeek - before) / before * 100).roundToInt()
+}
+
+/**
+ * The chip on the body weight card: "−0.6 kg in 7 days", "+0.4 kg in 30 days",
+ * "−0.9 kg since Sep 14". The Week and Month ranges count back 7 and 30 days
+ * from today, so the chip says that rather than "this week". Null with fewer
+ * than two weigh-ins, since there's no change to show.
  */
 fun weightChangeLabel(points: List<Pair<LocalDate, Double>>, range: ProgressRange): String? {
     if (points.size < 2) return null
     val tenths = ((points.last().second - points.first().second) * 10).roundToInt()
     val period = when (range) {
-        ProgressRange.WEEK -> "this week"
-        ProgressRange.MONTH -> "this month"
+        ProgressRange.WEEK -> "in 7 days"
+        ProgressRange.MONTH -> "in 30 days"
         ProgressRange.ALL -> "since ${formatDayMonth(points.first().first.toString())}"
     }
     if (tenths == 0) return "No change $period"

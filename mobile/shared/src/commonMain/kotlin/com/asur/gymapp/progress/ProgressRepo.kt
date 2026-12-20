@@ -32,6 +32,8 @@ data class ProgressSummary(
     val totalVolumeAllTime: Double,
     val volumeThisWeek: Double,
     val volumeLastWeek: Double,
+    /** Last week up to the same weekday as today, so "vs last week" compares like with like. */
+    val volumeLastWeekToDate: Double,
     val volumeThisMonth: Double,
     val workoutsThisWeek: Int,
     val workoutsThisMonth: Int,
@@ -49,6 +51,7 @@ private val emptySummary = ProgressSummary(
     totalVolumeAllTime = 0.0,
     volumeThisWeek = 0.0,
     volumeLastWeek = 0.0,
+    volumeLastWeekToDate = 0.0,
     volumeThisMonth = 0.0,
     workoutsThisWeek = 0,
     workoutsThisMonth = 0,
@@ -122,12 +125,19 @@ fun summarizeProgress(
 
     fun dateOf(s: SetWithExercise): LocalDate? = workoutDateById[s.workout_id]
 
+    // The record is the heaviest set; at equal weight, the one with more reps;
+    // at equal both, the first time it was done. Before, a tie went to whichever
+    // row the database returned first, so a set that only matched an old record
+    // could show as a NEW record this week, and the date could be wrong.
     val prs = sets
         .filter { wt(it) > 0.0 && rp(it) > 0 }
         .groupBy { it.exercise_id }
         .mapNotNull { (_, exerciseSets) ->
-            val best = exerciseSets.maxByOrNull { wt(it) }
-                ?: return@mapNotNull null
+            val best = exerciseSets.minWithOrNull(
+                compareByDescending<SetWithExercise> { wt(it) }
+                    .thenByDescending { rp(it) }
+                    .thenBy { dateOf(it) ?: LocalDate(9999, 12, 31) }
+            ) ?: return@mapNotNull null
             val name = best.exercises?.name ?: return@mapNotNull null
             ExercisePR(
                 exerciseName = name,
@@ -145,6 +155,8 @@ fun summarizeProgress(
     var totalVolume = 0.0
     var volumeThisWeek = 0.0
     var volumeLastWeek = 0.0
+    var volumeLastWeekToDate = 0.0
+    val sameDayLastWeek = today.minus(DatePeriod(days = 7))
     var volumeThisMonth = 0.0
 
     for (s in sets) {
@@ -152,9 +164,10 @@ fun summarizeProgress(
         totalVolume += v
         val d = dateOf(s) ?: continue
 
-        if (d >= weekStart) volumeThisWeek += v
+        if (d >= weekStart && d <= today) volumeThisWeek += v
         if (d >= lastWeekStart && d < weekStart) volumeLastWeek += v
-        if (d >= monthStart) volumeThisMonth += v
+        if (d >= lastWeekStart && d <= sameDayLastWeek) volumeLastWeekToDate += v
+        if (d >= monthStart && d <= today) volumeThisMonth += v
         if (d >= chartStart && d <= today) dailyVolume[d] = (dailyVolume[d] ?: 0.0) + v
 
         if (d >= monthStart) {
@@ -191,13 +204,14 @@ fun summarizeProgress(
         totalVolumeAllTime = totalVolume,
         volumeThisWeek = volumeThisWeek,
         volumeLastWeek = volumeLastWeek,
+        volumeLastWeekToDate = volumeLastWeekToDate,
         volumeThisMonth = volumeThisMonth,
-        workoutsThisWeek = loggedDates.count { it >= weekStart },
-        workoutsThisMonth = loggedDates.count { it >= monthStart },
+        workoutsThisWeek = loggedDates.count { it >= weekStart && it <= today },
+        workoutsThisMonth = loggedDates.count { it >= monthStart && it <= today },
         dailyVolumeLast7 = dailyVolume,
         weeklyVolumeThisMonth = weeklyVolumeThisMonth,
         monthlyVolumeAllTime = monthlyVolumeAllTime,
-        prsSetThisWeek = prs.count { it.achievedOn != null && it.achievedOn >= weekStart },
+        prsSetThisWeek = prs.count { isNewThisWeek(it, today) },
         weightHistory = weightHistory,
         today = today,
     )

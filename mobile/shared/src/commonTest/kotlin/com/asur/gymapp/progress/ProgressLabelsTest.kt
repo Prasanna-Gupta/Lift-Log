@@ -21,9 +21,9 @@ class ProgressLabelsTest {
     @Test
     fun weightChangeShowsSignAndPeriod() {
         val down = listOf(LocalDate(2026, 12, 13) to 66.9, today to 66.3)
-        assertEquals("−0.6 kg this week", weightChangeLabel(down, ProgressRange.WEEK))
+        assertEquals("−0.6 kg in 7 days", weightChangeLabel(down, ProgressRange.WEEK))
         val up = listOf(LocalDate(2026, 12, 1) to 66.0, today to 67.4)
-        assertEquals("+1.4 kg this month", weightChangeLabel(up, ProgressRange.MONTH))
+        assertEquals("+1.4 kg in 30 days", weightChangeLabel(up, ProgressRange.MONTH))
         val all = listOf(LocalDate(2026, 9, 14) to 67.2, LocalDate(2026, 10, 6) to 66.3)
         assertEquals("−0.9 kg since Sep 14", weightChangeLabel(all, ProgressRange.ALL))
     }
@@ -31,7 +31,7 @@ class ProgressLabelsTest {
     @Test
     fun aTinyChangeReadsAsNoChange() {
         val flat = listOf(LocalDate(2026, 12, 14) to 66.31, today to 66.34)
-        assertEquals("No change this week", weightChangeLabel(flat, ProgressRange.WEEK))
+        assertEquals("No change in 7 days", weightChangeLabel(flat, ProgressRange.WEEK))
     }
 
     @Test

@@ -116,4 +116,58 @@ class ProgressSummaryTest {
         assertEquals(listOf(79.0, 78.5, 78.0), weightsInRange(s, ProgressRange.MONTH).map { it.second })
         assertEquals(4, weightsInRange(s, ProgressRange.ALL).size)
     }
+
+    @Test
+    fun aTiedRecordKeepsTheDateItWasFirstSet() {
+        val tied = summarizeProgress(
+            listOf(workout("new", "2026-12-15"), workout("old", "2026-11-20")),
+            // This week's set only matches November's, and the database may return it first.
+            listOf(set("new", "deadlift", 180.0, 3), set("old", "deadlift", 180.0, 3)),
+            emptyList(), today,
+        )
+        assertEquals(LocalDate(2026, 11, 20), tied.prs.single().achievedOn)
+        assertEquals(0, tied.prsSetThisWeek)
+    }
+
+    @Test
+    fun atTheSameWeightMoreRepsIsTheRecord() {
+        val s = summarizeProgress(
+            listOf(workout("a", "2026-12-01"), workout("b", "2026-12-15")),
+            listOf(set("a", "bench", 100.0, 3), set("b", "bench", 100.0, 6)),
+            emptyList(), today,
+        )
+        assertEquals(6, s.prs.single().reps)
+        assertEquals(1, s.prsSetThisWeek)
+    }
+
+    @Test
+    fun lastWeekIsComparedUpToTheSameWeekday() {
+        // Thursday 17 Dec: last week counts Mon 7 to Thu 10 only.
+        val s = summarizeProgress(
+            listOf(workout("this", "2026-12-15"), workout("wed", "2026-12-09"), workout("sat", "2026-12-12")),
+            listOf(set("this", "bench", 100.0, 5), set("wed", "bench", 100.0, 4), set("sat", "bench", 100.0, 10)),
+            emptyList(), today,
+        )
+        assertEquals(1400.0, s.volumeLastWeek)
+        assertEquals(400.0, s.volumeLastWeekToDate)
+        assertEquals(25, weekOverWeekPercent(s))
+    }
+
+    @Test
+    fun noComparisonWithoutLastWeekVolume() {
+        assertEquals(null, weekOverWeekPercent(summarizeProgress(
+            listOf(workout("this", "2026-12-15")), listOf(set("this", "bench", 100.0, 5)), emptyList(), today,
+        )))
+    }
+
+    @Test
+    fun workoutsDatedAfterTodayAreNotCountedYet() {
+        val s = summarizeProgress(
+            listOf(workout("today", "2026-12-17"), workout("sat", "2026-12-19")),
+            listOf(set("today", "bench", 100.0, 5), set("sat", "bench", 100.0, 5)),
+            emptyList(), today,
+        )
+        assertEquals(500.0, s.volumeThisWeek)
+        assertEquals(1, s.workoutsThisWeek)
+    }
 }
