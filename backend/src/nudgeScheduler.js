@@ -1,6 +1,8 @@
 import cron from 'node-cron';
 import { supabase } from './supabase.js';
 import { sendPushNotification } from './firebase.js';
+import * as copy from './notificationCopy.js';
+import { TYPES, withDefaults, deliveryFor, reminderDue } from './notificationRules.js';
 
 function nowTimeString() {
   const now = new Date();
@@ -32,8 +34,8 @@ function nowInIST() {
   return new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
 }
 
-async function sendAndCleanup(fcmToken, title, body) {
-  const result = await sendPushNotification(fcmToken, title, body);
+async function sendAndCleanup(fcmToken, message) {
+  const result = await sendPushNotification(fcmToken, message);
   if (result.staleToken) {
     await supabase.from('device_tokens').delete().eq('fcm_token', result.staleToken);
     console.log(`[cleanup] Removed stale token ${result.staleToken.slice(0, 12)}...`);
@@ -42,106 +44,150 @@ async function sendAndCleanup(fcmToken, title, body) {
 }
 
 async function createNotification(userId, type, title, body, referenceType = null, referenceId = null) {
-  const { error } = await supabase.from('notifications').insert({
+  const { data, error } = await supabase.from('notifications').insert({
     user_id: userId, type, title, body,
     reference_type: referenceType, reference_id: referenceId,
-  });
+  }).select('id').single();
   if (error) console.error(`[notification] Failed to save for ${userId}:`, error.message);
+  // The push carries the row's id, so tapping it marks the inbox entry read.
+  return data?.id ?? null;
 }
 
-async function notifyUser(userId, type, title, body, referenceType = null, referenceId = null) {
-  await createNotification(userId, type, title, body, referenceType, referenceId);
-  const { data: tokens } = await supabase.from('device_tokens').select('fcm_token').eq('user_id', userId);
-  if (!tokens || tokens.length === 0) return;
-  for (const { fcm_token } of tokens) {
-    await sendAndCleanup(fcm_token, title, body);
-  }
-}
+// Settings are read once per run; a user without a row gets the defaults.
+let prefsCache = null;
 
-// Returns every user who shares at least one group with userId, excluding userId itself.
-async function getSharedGroupUserIds(userId) {
-  const { data: myGroups } = await supabase.from('group_members').select('group_id').eq('user_id', userId);
-  const groupIds = (myGroups || []).map(g => g.group_id);
-  if (groupIds.length === 0) return [];
-  const { data: members } = await supabase.from('group_members').select('user_id').in('group_id', groupIds);
-  return [...new Set((members || []).map(m => m.user_id))].filter(id => id !== userId);
-}
-
-async function checkAndSendNudges() {
-  const currentTime = nowTimeString();
-  const today = todayDateString();
-  console.log(`[nudge check] Running at IST ${currentTime}, date=${today}`);
-
-  const { data: users, error: usersError } = await supabase
-    .from('users')
-    .select('id, name, nudge_cutoff_time, nudge_enabled')
-    .eq('nudge_enabled', true)
-    .lte('nudge_cutoff_time', currentTime);
-
-  if (usersError) {
-    console.error('[nudge check] Failed to fetch users:', usersError.message);
-    return;
-  }
-
-  for (const user of users || []) {
-    const { data: workoutToday } = await supabase
-      .from('workouts').select('id').eq('user_id', user.id).eq('date', today).limit(1);
-    if (workoutToday && workoutToday.length > 0) continue;
-
-    const { data: alreadyNudged } = await supabase
-      .from('nudges').select('id').eq('to_user_id', user.id).eq('type', 'missed_workout')
-      .gte('created_at', `${today}T00:00:00Z`).limit(1);
-    if (alreadyNudged && alreadyNudged.length > 0) continue;
-
-    const message = "Haven't seen you log a workout today — everything okay?";
-    await notifyUser(user.id, 'missed_workout', 'KineZen', message);
-    await supabase.from('nudges').insert({ to_user_id: user.id, message, type: 'missed_workout' });
-    console.log(`[nudge check] Recorded nudge for ${user.name}`);
-  }
-}
-
-async function checkMissedDietLog() {
-  const currentTime = nowTimeString();
-  const today = todayDateString();
-
-  const { data: users, error } = await supabase
-    .from('users')
-    .select('id, name, nudge_cutoff_time, nudge_enabled')
-    .eq('nudge_enabled', true)
-    .lte('nudge_cutoff_time', currentTime);
-
+async function loadAllPrefs() {
+  const { data, error } = await supabase.from('notification_prefs').select('*');
   if (error) {
-    console.error('[diet nudge] Failed to fetch users:', error.message);
+    // Fail open to the defaults rather than going silent: the table may not
+    // exist yet if the backend is deployed before migration 0008 runs.
+    console.error('[prefs] Failed to load notification_prefs, using defaults:', error.message);
+    return new Map();
+  }
+  return new Map((data || []).map(row => [row.user_id, row]));
+}
+
+async function prefsFor(userId) {
+  if (!prefsCache) prefsCache = await loadAllPrefs();
+  return withDefaults(prefsCache.get(userId));
+}
+
+/**
+ * Saves the inbox row and pushes, according to the type's setting and the
+ * user's quiet hours. Returns what happened: 'skip', 'inbox' or 'push'.
+ * options: { referenceType, referenceId, tag }
+ */
+async function notifyUser(userId, type, { title, body }, options = {}) {
+  const { referenceType = null, referenceId = null, tag = null } = options;
+  const prefs = await prefsFor(userId);
+  const delivery = deliveryFor(type, prefs, nowTimeString());
+  if (delivery === 'skip') return delivery;
+
+  const notificationId = await createNotification(userId, type, title, body, referenceType, referenceId);
+  if (delivery !== 'push') return delivery;
+
+  const { data: tokens } = await supabase.from('device_tokens').select('fcm_token').eq('user_id', userId);
+  if (!tokens || tokens.length === 0) return delivery;
+  const rule = TYPES[type] ?? {};
+  const message = {
+    title, body, type,
+    channel: rule.channel, route: rule.route, tag,
+    referenceType, referenceId, notificationId,
+  };
+  for (const { fcm_token } of tokens) {
+    await sendAndCleanup(fcm_token, message);
+  }
+  return delivery;
+}
+
+// Every user who shares at least one group with userId (excluding userId),
+// mapped to the name of one group they share, for "· Morning Crew".
+async function getSharedGroupMembers(userId) {
+  const { data: myGroups } = await supabase.from('group_members').select('group_id, groups(name)').eq('user_id', userId);
+  const groupNames = new Map((myGroups || []).map(g => [g.group_id, g.groups?.name ?? null]));
+  if (groupNames.size === 0) return new Map();
+  const { data: members } = await supabase.from('group_members').select('user_id, group_id').in('group_id', [...groupNames.keys()]);
+  const shared = new Map();
+  for (const m of members || []) {
+    if (m.user_id === userId || shared.has(m.user_id)) continue;
+    shared.set(m.user_id, groupNames.get(m.group_id));
+  }
+  return shared;
+}
+
+// The streak today would continue: the current one if the last workout was
+// yesterday or today, otherwise nothing is at stake.
+async function streakAtStake(userId, today) {
+  const { data } = await supabase.from('streaks').select('current_streak, last_logged_date').eq('user_id', userId).limit(1);
+  const s = data?.[0];
+  if (!s?.last_logged_date) return 0;
+  const yesterday = new Date(`${today}T00:00:00Z`);
+  yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+  const yesterdayStr = yesterday.toISOString().slice(0, 10);
+  return s.last_logged_date === yesterdayStr || s.last_logged_date === today ? s.current_streak : 0;
+}
+
+// Shared by the workout and meal reminders: once a day, after each user's own
+// reminder time, if they haven't logged.
+async function sendReminders({ prefKey, timeKey, loggedTable, nudgeType, notificationType, makeCopy, label }) {
+  const currentTime = nowTimeString();
+  const today = todayDateString();
+
+  const { data: users, error } = await supabase.from('users').select('id, name');
+  if (error) {
+    console.error(`[${label}] Failed to fetch users:`, error.message);
     return;
   }
 
   for (const user of users || []) {
+    const prefs = await prefsFor(user.id);
+    if (!prefs[prefKey] || !reminderDue(prefs[timeKey], currentTime)) continue;
+
     const { data: loggedToday } = await supabase
-      .from('diet_logs').select('id').eq('user_id', user.id).eq('date', today).limit(1);
+      .from(loggedTable).select('id').eq('user_id', user.id).eq('date', today).limit(1);
     if (loggedToday && loggedToday.length > 0) continue;
 
     const { data: alreadyNudged } = await supabase
-      .from('nudges').select('id').eq('to_user_id', user.id).eq('type', 'missed_diet')
+      .from('nudges').select('id').eq('to_user_id', user.id).eq('type', nudgeType)
       .gte('created_at', `${today}T00:00:00Z`).limit(1);
     if (alreadyNudged && alreadyNudged.length > 0) continue;
 
-    const message = "Haven't logged any meals today";
-    await notifyUser(user.id, 'missed_diet_log', 'KineZen', message);
-    await supabase.from('nudges').insert({ to_user_id: user.id, message, type: 'missed_diet' });
-    console.log(`[diet nudge] Recorded nudge for ${user.name}`);
+    const text = await makeCopy(user, today);
+    await notifyUser(user.id, notificationType, text);
+    await supabase.from('nudges').insert({ to_user_id: user.id, message: text.body, type: nudgeType });
+    console.log(`[${label}] Reminded ${user.name}`);
   }
+}
+
+async function checkAndSendNudges() {
+  await sendReminders({
+    prefKey: 'workout_reminder', timeKey: 'workout_reminder_time',
+    // logged_workouts leaves out day cards with no sets, which aren't a workout.
+    loggedTable: 'logged_workouts',
+    nudgeType: 'missed_workout', notificationType: 'missed_workout',
+    makeCopy: async (user, today) => copy.missedWorkout(await streakAtStake(user.id, today)),
+    label: 'workout reminder',
+  });
+}
+
+async function checkMissedDietLog() {
+  await sendReminders({
+    prefKey: 'meal_reminder', timeKey: 'meal_reminder_time',
+    loggedTable: 'diet_logs',
+    nudgeType: 'missed_diet', notificationType: 'missed_diet_log',
+    makeCopy: async () => copy.missedDiet(),
+    label: 'meal reminder',
+  });
 }
 
 async function checkStreakEvents() {
   const { data: streaks, error } = await supabase
-    .from('streaks').select('user_id, current_streak, last_notified_streak');
+    .from('streaks').select('user_id, current_streak, longest_streak, last_notified_streak');
 
   if (error) {
     console.error('[streak check] Failed to fetch streaks:', error.message);
     return;
   }
-
-  const MILESTONES = new Set([7, 14, 30, 50, 100, 200, 365]);
 
   for (const s of streaks || []) {
     if (s.current_streak === s.last_notified_streak) continue;
@@ -150,28 +196,20 @@ async function checkStreakEvents() {
     const user = userRows?.[0];
     if (!user) continue;
 
-    let message = null;
-    let type = null;
     if (s.current_streak === 1 && s.last_notified_streak > 1) {
-      message = "Welcome back! Your streak restarted — let's build it back up 💪";
-      type = 'streak_restarted';
-    } else if (MILESTONES.has(s.current_streak)) {
-      message = `🎉 ${s.current_streak}-day streak! Keep it going.`;
-      type = 'streak_milestone';
-    }
+      await notifyUser(user.id, 'streak_restarted', copy.streakRestarted(s.longest_streak),
+        { referenceType: 'streak', referenceId: user.id });
+    } else if (copy.STREAK_MILESTONES.has(s.current_streak)) {
+      console.log(`[streak check] ${user.name} reached ${s.current_streak} days`);
+      await notifyUser(user.id, 'streak_milestone', copy.streakMilestone(s.current_streak),
+        { referenceType: 'streak', referenceId: user.id });
 
-    if (message) {
-      console.log(`[streak check] Notifying ${user.name}: ${message}`);
-      await notifyUser(user.id, type, 'KineZen', message, 'streak', user.id);
-
-      // Only milestones get broadcast to friends — restarts stay private.
-      if (type === 'streak_milestone' && user.feed_visible !== false) {
-        const sharedIds = await getSharedGroupUserIds(user.id);
-        for (const friendId of sharedIds) {
-          await notifyUser(
-            friendId, 'friend_streak_milestone', 'KineZen',
-            `${user.name} just hit a ${s.current_streak}-day streak 🎉`, 'streak', user.id
-          );
+      // Only milestones go to friends; restarts stay private.
+      if (user.feed_visible !== false) {
+        const shared = await getSharedGroupMembers(user.id);
+        for (const friendId of shared.keys()) {
+          await notifyUser(friendId, 'friend_streak_milestone', copy.friendStreakMilestone(user.name, s.current_streak),
+            { referenceType: 'streak', referenceId: user.id });
         }
       }
     }
@@ -180,8 +218,8 @@ async function checkStreakEvents() {
   }
 }
 
-// Scans unprocessed sets for a new personal best. Notifies the lifter, and —
-// if their feed is visible — everyone they share a group with.
+// Scans unprocessed sets for a new personal best. Notifies the lifter, and,
+// if their feed is visible, everyone they share a group with.
 async function checkNewPRs() {
   const { data: pendingSets, error } = await supabase
     .from('workout_sets')
@@ -209,23 +247,24 @@ async function checkNewPRs() {
       p_user_id: userId, p_exercise_id: set.exercise_id, p_exclude_set_id: set.id,
     });
 
-    if (set.weight > (priorMax ?? 0)) {
+    // The very first set of an exercise has nothing to beat, so it's not a
+    // record worth a notification ("2.5 kg over your old best" needs one).
+    if (priorMax && priorMax > 0 && set.weight > priorMax) {
       const { data: exerciseRows } = await supabase.from('exercises').select('name').eq('id', set.exercise_id).limit(1);
       const exerciseName = exerciseRows?.[0]?.name ?? 'an exercise';
 
       const { data: userRows } = await supabase.from('users').select('name, feed_visible').eq('id', userId).limit(1);
       const actor = userRows?.[0];
 
-      await notifyUser(userId, 'new_pr', 'KineZen', `New PR on ${exerciseName}: ${set.weight}kg 🔥`, 'workout_sets', set.id);
+      await notifyUser(userId, 'new_pr', copy.newPr(exerciseName, set.weight, priorMax),
+        { referenceType: 'workout_sets', referenceId: set.id });
       console.log(`[pr check] New PR for ${actor?.name ?? userId}: ${exerciseName} ${set.weight}kg`);
 
       if (actor?.feed_visible !== false) {
-        const sharedIds = await getSharedGroupUserIds(userId);
-        for (const friendId of sharedIds) {
-          await notifyUser(
-            friendId, 'friend_pr', 'KineZen',
-            `${actor?.name ?? 'Someone'} just hit a new PR: ${exerciseName} ${set.weight}kg`, 'workout_sets', set.id
-          );
+        const shared = await getSharedGroupMembers(userId);
+        for (const friendId of shared.keys()) {
+          await notifyUser(friendId, 'friend_pr', copy.friendPr(actor?.name ?? 'Someone', exerciseName, set.weight),
+            { referenceType: 'workout_sets', referenceId: set.id });
         }
       }
     }
@@ -234,8 +273,7 @@ async function checkNewPRs() {
   }
 }
 
-// Group-scoped: only notifies users who actually share a group with the
-// person who logged. Previously notified every user in the database.
+// Group-scoped: only notifies users who share a group with the person who logged.
 async function checkFriendActivity() {
   const { data: unnotified, error } = await supabase
     .from('activity_feed')
@@ -266,39 +304,41 @@ async function checkFriendActivity() {
       continue;
     }
 
-    const sharedUserIds = await getSharedGroupUserIds(actor.id);
-    if (sharedUserIds.length === 0) {
+    const shared = await getSharedGroupMembers(actor.id);
+    if (shared.size === 0) {
       await supabase.from('activity_feed').update({ friends_notified: true }).eq('id', item.id);
       continue;
     }
 
-    const { data: recipients } = await supabase.from('users').select('id, name').in('id', sharedUserIds);
-
-    let detail = 'logged activity';
+    let what = null;
+    let exerciseCount = 0;
     if (item.activity_type === 'workout') {
       const { data: w } = await supabase.from('workouts').select('title').eq('id', item.reference_id).limit(1);
-      detail = `logged a workout: ${w?.[0]?.title ?? 'Workout'}`;
+      what = w?.[0]?.title ?? 'a workout';
+      const { data: sets } = await supabase.from('workout_sets').select('exercise_id').eq('workout_id', item.reference_id);
+      exerciseCount = new Set((sets || []).map(x => x.exercise_id)).size;
     } else if (item.activity_type === 'diet') {
       const { data: d } = await supabase.from('diet_logs').select('meal_label').eq('id', item.reference_id).limit(1);
-      detail = `logged food: ${d?.[0]?.meal_label ?? 'Entry'}`;
+      what = d?.[0]?.meal_label ?? 'food';
     } else if (item.activity_type === 'cardio') {
       const { data: c } = await supabase.from('cardio_sessions').select('title, activity_type').eq('id', item.reference_id).limit(1);
-      detail = `logged cardio: ${c?.[0]?.title ?? c?.[0]?.activity_type ?? 'Session'}`;
+      what = c?.[0]?.title ?? c?.[0]?.activity_type ?? 'cardio';
     }
 
-    const message = `${actor.name} ${detail}`;
-    for (const friend of recipients || []) {
-      console.log(`[friend activity] Notifying ${friend.name}: ${message}`);
-      await notifyUser(friend.id, 'friend_activity', 'KineZen', message, item.activity_type, item.reference_id);
+    for (const [friendId, groupName] of shared) {
+      const text = copy.friendActivity(actor.name, item.activity_type, what, { exerciseCount, groupName });
+      // The app folds these into one "N friends logged today" group.
+      await notifyUser(friendId, 'friend_activity', text,
+        { referenceType: item.activity_type, referenceId: item.reference_id, tag: `friend-${item.id}` });
     }
 
     await supabase.from('activity_feed').update({ friends_notified: true }).eq('id', item.id);
   }
 }
 
-// Notifies a group's creator when someone joins via invite code, and confirms
-// the join to the person who joined. Skips the creator's own auto-add at
-// group creation — nobody needs to be told they joined their own group.
+// Tells a group's creator when someone joins with the invite code, and puts a
+// confirmation in the joiner's inbox (no push: they just did it themselves).
+// Skips the creator's own auto-add at group creation.
 async function checkGroupJoins() {
   const { data: pending, error } = await supabase
     .from('group_members')
@@ -324,9 +364,13 @@ async function checkGroupJoins() {
 
     const { data: joinerRows } = await supabase.from('users').select('name').eq('id', membership.user_id).limit(1);
     const joinerName = joinerRows?.[0]?.name ?? 'Someone';
+    const { count } = await supabase.from('group_members')
+      .select('user_id', { count: 'exact', head: true }).eq('group_id', group.id);
 
-    await notifyUser(membership.user_id, 'added_to_group', 'KineZen', `You joined ${group.name}`, 'group', group.id);
-    await notifyUser(group.created_by, 'group_member_joined', 'KineZen', `${joinerName} joined ${group.name}`, 'group', group.id);
+    await notifyUser(membership.user_id, 'added_to_group', copy.addedToGroup(group.name),
+      { referenceType: 'group', referenceId: group.id });
+    await notifyUser(group.created_by, 'group_member_joined', copy.groupMemberJoined(joinerName, group.name, count ?? 0),
+      { referenceType: 'group', referenceId: group.id });
     console.log(`[group joins] ${joinerName} joined ${group.name}`);
 
     await supabase.from('group_members').update({ join_notified: true })
@@ -361,21 +405,23 @@ async function checkLeaderboardChanges() {
       const previousRank = stateRows?.[0]?.last_rank;
 
       if (previousRank === undefined) {
-        // First time seeing this member — record a baseline, don't notify.
+        // First time seeing this member: record a baseline, don't notify.
         await supabase.from('leaderboard_rank_state').insert({
           group_id: group.id, user_id: entry.user_id, last_rank: currentRank,
         });
         continue;
       }
 
+      // One notification per group at a time: a newer rank change replaces the last.
+      const options = { referenceType: 'group', referenceId: group.id, tag: `leaderboard-${group.id}` };
+      const ahead = entries[i - 1]?.name ?? null;
       if (currentRank < previousRank) {
-        if (currentRank === 1) {
-          await notifyUser(entry.user_id, 'leaderboard_number_one', 'KineZen', `You're #1 on ${group.name} this week 🏆`, 'group', group.id);
-        } else {
-          await notifyUser(entry.user_id, 'leaderboard_rank_up', 'KineZen', `You moved up to #${currentRank} on ${group.name}`, 'group', group.id);
-        }
+        const text = currentRank === 1
+          ? copy.leaderboardNumberOne(group.name, Number(entry.workouts_this_week ?? 0))
+          : copy.leaderboardRankUp(group.name, currentRank, ahead);
+        await notifyUser(entry.user_id, currentRank === 1 ? 'leaderboard_number_one' : 'leaderboard_rank_up', text, options);
       } else if (currentRank > previousRank) {
-        await notifyUser(entry.user_id, 'leaderboard_overtaken', 'KineZen', `You dropped to #${currentRank} on ${group.name}`, 'group', group.id);
+        await notifyUser(entry.user_id, 'leaderboard_overtaken', copy.leaderboardOvertaken(group.name, currentRank, ahead), options);
       }
 
       if (currentRank !== previousRank) {
@@ -400,6 +446,9 @@ async function checkWeeklySummary() {
   const weekAgo = new Date(ist);
   weekAgo.setDate(weekAgo.getDate() - 7);
   const weekAgoStr = formatDateFields(weekAgo);
+  const twoWeeksAgo = new Date(ist);
+  twoWeeksAgo.setDate(twoWeeksAgo.getDate() - 14);
+  const twoWeeksAgoStr = formatDateFields(twoWeeksAgo);
 
   const { data: users, error } = await supabase.from('users').select('id, name, last_weekly_summary_date');
   if (error) {
@@ -410,13 +459,16 @@ async function checkWeeklySummary() {
   for (const user of users || []) {
     if (user.last_weekly_summary_date === todayStr) continue;
 
-    const { data: workouts } = await supabase
-      .from('workouts').select('id').eq('user_id', user.id).gte('date', weekAgoStr);
-    const count = workouts?.length ?? 0;
+    // logged_workouts leaves out day cards with no sets.
+    const { data: recent } = await supabase
+      .from('logged_workouts').select('date').eq('user_id', user.id).gt('date', twoWeeksAgoStr).lte('date', todayStr);
+    const count = (recent || []).filter(w => w.date > weekAgoStr).length;
+    const previousCount = (recent || []).length - count;
+    const streak = await streakAtStake(user.id, todayStr);
 
-    const message = `You logged ${count} workout${count === 1 ? '' : 's'} this week. ${count > 0 ? 'Nice work 💪' : "Let's get moving next week."}`;
-    console.log(`[weekly summary] Notifying ${user.name}: ${message}`);
-    await notifyUser(user.id, 'weekly_summary', 'KineZen', message);
+    const text = copy.weeklySummary(count, previousCount, streak);
+    console.log(`[weekly summary] ${user.name}: ${text.title}`);
+    await notifyUser(user.id, 'weekly_summary', text);
 
     await supabase.from('users').update({ last_weekly_summary_date: todayStr }).eq('id', user.id);
   }
@@ -444,6 +496,7 @@ export async function runAllChecks() {
     return { skipped: true };
   }
   runInFlight = true;
+  prefsCache = null; // settings may have changed since the last run
   const startedAt = Date.now();
   const failed = [];
   try {

@@ -21,11 +21,33 @@ const app = initializeApp({
 });
 const messaging = getMessaging(app);
 
-export async function sendPushNotification(fcmToken, title, body) {
+/**
+ * Sends one notification. On Android it goes as a data message, so the app
+ * draws it itself: the KineZen icon and colour, its channel, the "Log workout"
+ * button, and friend activity folded into one group. (A notification message
+ * would be drawn by the system whenever the app is in the background, with
+ * none of that.) iOS gets a plain alert.
+ *
+ * message: { title, body, type, channel, route, tag?, referenceType?, referenceId?, notificationId? }
+ */
+export async function sendPushNotification(fcmToken, message) {
+  const data = {
+    title: message.title,
+    body: message.body,
+    type: message.type ?? '',
+    channel: message.channel ?? 'progress',
+    route: message.route ?? 'home',
+    tag: message.tag ?? '',
+    reference_type: message.referenceType ?? '',
+    reference_id: message.referenceId ?? '',
+    notification_id: message.notificationId ?? '',
+  };
   try {
     await messaging.send({
       token: fcmToken,
-      notification: { title, body },
+      data, // FCM data values must all be strings
+      android: { priority: message.channel === 'friends' ? 'normal' : 'high' },
+      apns: { payload: { aps: { alert: { title: message.title, body: message.body } } } },
     });
     return { success: true };
   } catch (err) {

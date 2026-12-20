@@ -44,6 +44,8 @@ jobs:
       - run: npm ci
       - name: Syntax-check every source file
         run: find src -name '*.js' -print0 | xargs -0 -n1 node --check
+      - name: Unit tests (notification copy and delivery rules)
+        run: npm test
       # Enforcing since the Fastify 5 upgrade cleared the last advisory. If a
       # new one lands with no fix available, drop back to continue-on-error
       # rather than leaving main red.

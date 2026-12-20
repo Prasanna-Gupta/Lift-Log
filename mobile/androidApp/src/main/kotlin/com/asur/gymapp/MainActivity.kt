@@ -2,6 +2,7 @@ package com.asur.gymapp
 
 import com.asur.gymapp.core.appContext
 import com.asur.gymapp.core.supabase
+import com.asur.gymapp.notifications.KineZenNotifications
 import com.asur.gymapp.profile.HEALTH_PERMISSIONS
 import com.asur.gymapp.profile.launchHealthConnectPermissionRequest
 import com.asur.gymapp.profile.pendingHealthConnectPermissionResult
@@ -46,6 +47,10 @@ class MainActivity : ComponentActivity() {
         appContext = applicationContext
         supabase.handleDeeplinks(intent)
         scheduleHealthConnectBackgroundSync(applicationContext)
+        KineZenNotifications.ensureChannels(applicationContext)
+        // Opened by tapping a notification. Only on a fresh start: after a
+        // rotation the same intent comes back and would open it a second time.
+        if (savedInstanceState == null) KineZenNotifications.handleIntent(intent)
 
         launchHealthConnectPermissionRequest = {
             Log.d("HealthConnect", "Launching request for: $HEALTH_PERMISSIONS")
@@ -78,7 +83,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         supabase.handleDeeplinks(intent)
+        KineZenNotifications.handleIntent(intent)
     }
 }
 

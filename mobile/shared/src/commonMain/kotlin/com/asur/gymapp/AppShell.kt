@@ -3,6 +3,9 @@ package com.asur.gymapp
 import com.asur.gymapp.ui.BottomFadeOverlay
 import com.asur.gymapp.diet.DietLogScreen
 import com.asur.gymapp.feed.HomeFeedScreen
+import com.asur.gymapp.notifications.NotificationRoute
+import com.asur.gymapp.notifications.NotificationRouter
+import com.asur.gymapp.notifications.markNotificationRead
 import com.asur.gymapp.profile.ProfileScreen
 import com.asur.gymapp.ui.AppColors
 import com.asur.gymapp.workout.LogWorkoutScreen
@@ -31,6 +34,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
+import kotlin.coroutines.cancellation.CancellationException
 
 enum class Tab { HOME, LOG, PROFILE }
 private enum class LogSection { WORKOUT, DIET }
@@ -42,6 +47,36 @@ fun AppShell() {
     var logNested by remember { mutableStateOf(false) }
     var profileNested by remember { mutableStateOf(false) }
     var homeNested by remember { mutableStateOf(false) }
+
+    // A tapped notification (from the shade or the inbox): mark it read and
+    // switch to its tab. Home and Profile take it from there themselves.
+    val pendingTap by NotificationRouter.pending.collectAsState()
+    // Not the effect's own scope: that is cancelled as soon as the tap is
+    // consumed, which could cut the mark-read call off.
+    val shellScope = rememberCoroutineScope()
+    LaunchedEffect(pendingTap) {
+        val tap = pendingTap ?: return@LaunchedEffect
+        tap.notificationId?.let { id ->
+            shellScope.launch {
+                try {
+                    markNotificationRead(id)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // Stays unread in the inbox; nothing else depends on it.
+                }
+            }
+        }
+        when (tap.route) {
+            NotificationRoute.HOME, NotificationRoute.LEADERBOARD, NotificationRoute.FEED_DETAIL -> currentTab = Tab.HOME
+            NotificationRoute.PROFILE, NotificationRoute.PROGRESS -> currentTab = Tab.PROFILE
+            NotificationRoute.LOG_WORKOUT, NotificationRoute.DIET -> {
+                logSection = if (tap.route == NotificationRoute.DIET) LogSection.DIET else LogSection.WORKOUT
+                currentTab = Tab.LOG
+                NotificationRouter.consume(tap)
+            }
+        }
+    }
 
     val navVisible = when (currentTab) {
         Tab.HOME -> !homeNested

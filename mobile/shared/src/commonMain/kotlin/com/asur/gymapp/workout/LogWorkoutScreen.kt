@@ -349,7 +349,7 @@ private fun MuscleTile(muscleGroup: String?, size: Dp = 40.dp) {
         modifier = Modifier.size(size).clip(RoundedCornerShape(12.dp)).background(AppColors.AccentContainer),
         contentAlignment = Alignment.Center
     ) {
-        MuscleGroupIcon(muscleGroup = muscleGroup, modifier = Modifier.size(size * 0.65f))
+        MuscleGroupIcon(muscleGroup = muscleGroup, modifier = Modifier.size(size * 0.86f))
     }
 }
 
@@ -903,7 +903,7 @@ private fun PickerRow(
                 modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(AppColors.AccentContainer),
                 contentAlignment = Alignment.Center
             ) {
-                Image(painter = painter, contentDescription = null, modifier = Modifier.size(26.dp))
+                Image(painter = painter, contentDescription = null, modifier = Modifier.size(34.dp))
             }
             Spacer(Modifier.width(Spacing.md))
             Column(modifier = Modifier.weight(1f)) {
