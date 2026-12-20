@@ -1,29 +1,23 @@
 import Fastify from 'fastify';
 import 'dotenv/config';
 
-import exercisesRoutes from './routes/exercises.js';
-import workoutsRoutes from './routes/workouts.js';
-import dietLogsRoutes from './routes/dietLogs.js';
-import feedRoutes from './routes/feed.js';
-import streaksRoutes from './routes/streaks.js';
-import nudgesRoutes from './routes/nudges.js';
 import foodRoutes from './routes/food.js';
-import devicesRoutes from './routes/devices.js';
 import internalRoutes from './routes/internal.js';
 import { startNudgeScheduler } from './nudgeScheduler.js';
 
-const fastify = Fastify({ logger: true });
+// Render sits in front as a proxy: trustProxy makes request.ip the phone's
+// address (from X-Forwarded-For) rather than the proxy's, for rate limiting.
+const fastify = Fastify({ logger: true, trustProxy: true });
 
 fastify.get('/health', async () => ({ status: 'ok' }));
 
-fastify.register(exercisesRoutes);
-fastify.register(workoutsRoutes);
-fastify.register(dietLogsRoutes);
-fastify.register(feedRoutes);
-fastify.register(streaksRoutes);
-fastify.register(nudgesRoutes);
+// Everything else the app reads and writes goes straight to Supabase, where
+// row-level security checks who is asking. This server only proxies the food
+// database (its API key must stay off the phone) and runs the notification
+// checks. Don't add routes that read or write user data here: the server uses
+// the service-role key, which bypasses RLS.
+
 fastify.register(foodRoutes);
-fastify.register(devicesRoutes);
 fastify.register(internalRoutes);
 
 const port = process.env.PORT || 3000;

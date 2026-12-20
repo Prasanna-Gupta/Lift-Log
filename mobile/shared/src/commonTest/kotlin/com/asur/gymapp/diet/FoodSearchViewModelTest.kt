@@ -2,6 +2,7 @@ package com.asur.gymapp.diet
 
 import com.asur.gymapp.core.FoodDetail
 import com.asur.gymapp.core.FoodSearchResult
+import com.asur.gymapp.core.FoodServiceException
 import com.asur.gymapp.core.MainDispatcherTest
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
@@ -109,5 +110,19 @@ class FoodSearchViewModelTest : MainDispatcherTest() {
         advanceUntilIdle()
         vm.onExit()
         assertEquals(FoodSearchUiState(), vm.uiState.value)
+    }
+
+    @Test
+    fun foodServerProblemsShowTheirPlainMessage() = runVmTest {
+        val vm = FoodSearchViewModel(
+            search = { throw FoodServiceException("Too many searches. Wait a moment and try again.") },
+            loadFood = { throw FoodServiceException("That food isn't in the database anymore.") },
+        )
+        vm.onQueryChange("milk")
+        advanceUntilIdle()
+        assertEquals("Too many searches. Wait a moment and try again.", vm.uiState.value.error)
+        vm.onResultClicked(1L)
+        advanceUntilIdle()
+        assertEquals("That food isn't in the database anymore.", vm.uiState.value.error)
     }
 }

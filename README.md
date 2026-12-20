@@ -135,7 +135,7 @@ TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres bash sc
 ```
 
 ### Mobile
-Open `mobile/` in Android Studio. Point the shared module's Supabase client at your project URL/anon key. For a locally running backend from an Android emulator, use `http://10.0.2.2:3000`; from a physical device on the same network, use your machine's LAN IP (requires `network_security_config.xml` cleartext exception for dev).
+Open `mobile/` in Android Studio. Point the shared module's Supabase client at your project URL/anon key. For a locally running backend from an Android emulator, use `http://10.0.2.2:3000`; from a physical device on the same network, use your machine's LAN IP (plain HTTP is blocked by default: add a cleartext exception in a debug-only `src/debug/res/xml/network_security_config.xml` rather than in `src/main`, so release builds never allow it).
 
 ## Next up
 

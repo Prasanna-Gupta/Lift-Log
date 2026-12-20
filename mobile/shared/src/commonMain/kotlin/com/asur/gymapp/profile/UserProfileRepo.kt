@@ -95,16 +95,6 @@ suspend fun fetchWorkoutCount(): Int {
     }
 }
 
-suspend fun updateNudgeSettings(cutoffTime: String, enabled: Boolean) {
-    val userId = supabase.auth.currentUserOrNull()?.id ?: return
-    supabase.postgrest.from("users").update(
-        buildJsonObject {
-            put("nudge_cutoff_time", cutoffTime)
-            put("nudge_enabled", enabled)
-        }
-    ) { filter { eq("id", userId) } }
-}
-
 suspend fun updateProfileDetails(weightKg: Double, heightCm: Double, activityLevel: String, goal: String) {
     val userId = supabase.auth.currentUserOrNull()?.id ?: return
     supabase.postgrest.from("users").update(
