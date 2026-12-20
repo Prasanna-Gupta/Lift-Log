@@ -33,3 +33,10 @@
 # Optional dependencies Ktor references but the app doesn't ship.
 -dontwarn org.slf4j.**
 -dontwarn java.lang.management.**
+
+# WorkManager (pulled in by Firebase / Health Connect) opens its Room database by
+# looking up WorkDatabase_Impl by name and calling its no-arg constructor. R8 full
+# mode in AGP 9 stripped that constructor, so release builds crashed at startup in
+# InitializationProvider ("Failed to create an instance of ... WorkDatabase").
+-keep class * extends androidx.room.RoomDatabase { <init>(); }
+-keep class androidx.work.impl.WorkDatabase_Impl { *; }
