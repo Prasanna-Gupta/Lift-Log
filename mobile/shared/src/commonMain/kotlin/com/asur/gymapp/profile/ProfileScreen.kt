@@ -9,6 +9,8 @@ import com.asur.gymapp.core.kgToLb
 import com.asur.gymapp.core.lbToKg
 import com.asur.gymapp.core.logDateForNow
 import com.asur.gymapp.core.oneDecimal
+import com.asur.gymapp.notifications.NotificationRoute
+import com.asur.gymapp.notifications.NotificationRouter
 import com.asur.gymapp.notifications.NotificationsScreen
 import com.asur.gymapp.progress.ProgressPhotosScreen
 import com.asur.gymapp.progress.ProgressScreen
@@ -94,6 +96,30 @@ fun ProfileScreen(
 
     LaunchedEffect(editing, showPhotos, showProgress, showNotifications, showLogWeight) {
         onNestedChange(editing || showPhotos || showProgress || showNotifications || showLogWeight)
+    }
+
+    // A tapped notification that belongs to Profile (a streak) or Progress
+    // (a PR, the weekly recap). Leaves the editor alone so edits aren't lost.
+    val pendingTap by NotificationRouter.pending.collectAsStateWithLifecycle()
+    LaunchedEffect(pendingTap) {
+        val tap = pendingTap ?: return@LaunchedEffect
+        when (tap.route) {
+            NotificationRoute.PROFILE -> {
+                showPhotos = false
+                showProgress = false
+                showNotifications = false
+                showLogWeight = false
+            }
+            NotificationRoute.PROGRESS -> {
+                showPhotos = false
+                showNotifications = false
+                showLogWeight = false
+                showProgress = true
+            }
+            else -> return@LaunchedEffect
+        }
+        viewModel.refreshUnreadCount()
+        NotificationRouter.consume(tap)
     }
 
     // Once per visit to the tab, not on every rotation.

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Iris accent, used to tint the notification icon. -->
+    <color name="kinezen_accent">#9D8CFF</color>
+</resources>

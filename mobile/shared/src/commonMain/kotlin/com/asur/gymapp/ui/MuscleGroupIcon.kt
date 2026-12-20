@@ -50,8 +50,8 @@ private fun drawableFor(muscleGroup: String?): DrawableResource = when (muscleGr
 }
 
 /**
- * Full-body silhouette with the exercise's primary muscle group highlighted in the
- * artwork itself — no runtime tinting, colors are baked into each SVG.
+ * Segmented body (upper body or legs) with the exercise's primary muscle group
+ * in Iris. Colours are baked into each drawable, so there is no runtime tinting.
  */
 @Composable
 fun MuscleGroupIcon(muscleGroup: String?, modifier: Modifier = Modifier) {

@@ -146,6 +146,22 @@ class HomeFeedViewModel(
         loadContent(refresh = currentContentLoaded())
     }
 
+    /**
+     * From a leaderboard notification: shows the leaderboard of [groupId]
+     * (the group it's about), or of the current group when that's unknown.
+     */
+    fun openLeaderboard(groupId: String?) {
+        _uiState.update { it.copy(tab = HomeTab.LEADERBOARD, error = null) }
+        val state = _uiState.value
+        when {
+            groupId == null || groupId == state.selectedGroupId -> loadContent(refresh = currentContentLoaded())
+            state.groups.any { it.id == groupId } -> onGroupSelected(groupId)
+            // Groups not loaded yet (the app was just opened by the tap), or
+            // just joined: load them and pick this one.
+            else -> loadGroups(thenSelect = groupId)
+        }
+    }
+
     fun onPullToRefresh() {
         _uiState.update { it.copy(refreshing = true) }
         loadContent(refresh = true)

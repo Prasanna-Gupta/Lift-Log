@@ -32,6 +32,7 @@ insert into public.group_members (group_id, user_id) values
 insert into public.leaderboard_rank_state (group_id, user_id, last_rank) values ('90000000-0000-0000-0000-000000000009', 'aaaaaaaa-0000-0000-0000-00000000a001', 1);
 insert into public.notifications (user_id, type, title, body) values ('aaaaaaaa-0000-0000-0000-00000000a001', 't', 'T', 'B');
 insert into public.nudges (to_user_id, message) values ('aaaaaaaa-0000-0000-0000-00000000a001', 'm');
+insert into public.notification_prefs (user_id) values ('aaaaaaaa-0000-0000-0000-00000000a001') on conflict do nothing;
 insert into public.progress_photos (user_id, storage_path, date) values ('aaaaaaaa-0000-0000-0000-00000000a001', 'p', date '2026-01-01');
 insert into public.streaks (user_id) values ('aaaaaaaa-0000-0000-0000-00000000a001') on conflict do nothing;
 insert into public.workout_templates (id, user_id, name) values ('70000000-0000-0000-0000-000000000007', 'aaaaaaaa-0000-0000-0000-00000000a001', 'T');

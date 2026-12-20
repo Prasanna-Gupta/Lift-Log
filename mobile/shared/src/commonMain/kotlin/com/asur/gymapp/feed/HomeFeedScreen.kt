@@ -1,5 +1,8 @@
 package com.asur.gymapp.feed
 
+import com.asur.gymapp.notifications.NotificationRoute
+import com.asur.gymapp.notifications.NotificationRouter
+
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import com.asur.gymapp.ui.PrimaryButton
@@ -106,6 +109,31 @@ fun HomeFeedScreen(
             refreshedThisVisit = true
             viewModel.onShown()
         }
+    }
+
+    // A tapped notification that belongs to Home: close any open post, then
+    // show the leaderboard or the post it's about.
+    val pendingTap by NotificationRouter.pending.collectAsStateWithLifecycle()
+    LaunchedEffect(pendingTap) {
+        val tap = pendingTap ?: return@LaunchedEffect
+        when (tap.route) {
+            NotificationRoute.HOME -> {
+                selectedWorkoutId = null
+                selectedDietLogId = null
+            }
+            NotificationRoute.LEADERBOARD -> {
+                selectedWorkoutId = null
+                selectedDietLogId = null
+                viewModel.openLeaderboard(tap.referenceId.takeIf { tap.referenceType == "group" })
+            }
+            NotificationRoute.FEED_DETAIL -> when (tap.referenceType) {
+                "workout" -> { selectedDietLogId = null; selectedWorkoutId = tap.referenceId }
+                "diet" -> { selectedWorkoutId = null; selectedDietLogId = tap.referenceId }
+                else -> { selectedWorkoutId = null; selectedDietLogId = null }
+            }
+            else -> return@LaunchedEffect
+        }
+        NotificationRouter.consume(tap)
     }
 
     selectedWorkoutId?.let { id ->
