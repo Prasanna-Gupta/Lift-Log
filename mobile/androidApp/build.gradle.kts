@@ -16,6 +16,9 @@ dependencies {
 
     implementation(libs.androidx.activity.compose)
     implementation("androidx.health.connect:connect-client:1.1.0")
+    // Installs the baseline profiles Compose ships, so scrolling code is compiled
+    // ahead of time instead of interpreted on first use.
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
 
     implementation(libs.compose.uiToolingPreview)
     debugImplementation(libs.compose.uiTooling)
@@ -39,7 +42,13 @@ android {
     }
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // Compose is several times slower in debug builds (no R8, ART runs the
+            // app as debuggable), so judge scrolling on this build, not on debug.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            // Signed with the debug key so `installRelease` works on your phone and
+            // upgrades the debug install in place. Use a real upload key before the Play Store.
+            signingConfig = signingConfigs.getByName("debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

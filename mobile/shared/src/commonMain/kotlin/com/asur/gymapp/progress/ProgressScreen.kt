@@ -93,8 +93,8 @@ fun ProgressScreen(
             ProgressRange.MONTH -> s.workoutsThisMonth
             ProgressRange.ALL -> null
         }
-        val deltaPercent = if (range == ProgressRange.WEEK && s.volumeLastWeek > 0.0) {
-            ((s.volumeThisWeek - s.volumeLastWeek) / s.volumeLastWeek * 100).toInt()
+        val deltaPercent = if (range == ProgressRange.WEEK) {
+            weekOverWeekPercent(s)
         } else null
         val weights = remember(s, range) { weightsInRange(s, range) }
         val maxPr = s.prs.maxOfOrNull { it.weight }?.takeIf { it > 0 } ?: 1.0
