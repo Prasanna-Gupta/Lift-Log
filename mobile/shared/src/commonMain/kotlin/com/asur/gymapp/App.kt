@@ -11,8 +11,10 @@ import com.asur.gymapp.profile.fetchUserProfile
 import com.asur.gymapp.profile.hasHealthConnectPermissions
 import com.asur.gymapp.profile.syncHealthConnectData
 import com.asur.gymapp.ui.KineZenTheme
+import com.asur.gymapp.ui.StampSplash
 
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.tooling.preview.Preview
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.status.SessionStatus
@@ -29,7 +31,19 @@ import kotlin.coroutines.cancellation.CancellationException
 @Composable
 @Preview
 fun App() {
-    KineZenTheme { 
+    KineZenTheme {
+        // The stamp plays once per launch, over whatever is loading underneath.
+        var splashDone by rememberSaveable { mutableStateOf(false) }
+        Box(Modifier.fillMaxSize()) {
+            AppContent()
+            if (!splashDone) StampSplash(onFinished = { splashDone = true })
+        }
+    }
+}
+
+@Composable
+private fun AppContent() {
+    run {
         val sessionStatus by supabase.auth.sessionStatus.collectAsState()
         val status = sessionStatus
         val userStores = rememberUserScopedStores()

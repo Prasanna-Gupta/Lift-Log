@@ -1,5 +1,6 @@
 package com.asur.gymapp
 
+import com.asur.gymapp.ui.BottomFadeOverlay
 import com.asur.gymapp.diet.DietLogScreen
 import com.asur.gymapp.feed.HomeFeedScreen
 import com.asur.gymapp.profile.ProfileScreen
@@ -81,6 +82,8 @@ fun AppShell() {
         }
 
         if (navVisible) {
+            // Content fades to the background behind the floating bar, on every tab.
+            BottomFadeOverlay()
             FloatingNavBar(
                 selected = currentTab,
                 onSelect = { currentTab = it },
