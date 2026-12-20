@@ -5,6 +5,7 @@
 **/firebase-service-account*.json
 *.jks
 *.keystore
+keystore.properties
 local.properties
 
 # Dependencies / build output
