@@ -36,9 +36,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import kotlin.time.Clock
-import kotlin.time.ExperimentalTime
-import kotlin.time.Instant
 
 @Composable
 fun NotificationsScreen(
@@ -254,26 +251,5 @@ private fun InboxRow(notification: NotificationRow, onClick: () -> Unit) {
                 )
             }
         }
-    }
-}
-
-/**
- * "3h ago" and friends. [now] is injectable so the thresholds can be tested at
- * a fixed instant; callers pass nothing and get the system clock.
- */
-@OptIn(ExperimentalTime::class)
-internal fun relativeTimeAgo(isoTimestamp: String, now: Instant = Clock.System.now()): String {
-    return try {
-        val then = Instant.parse(isoTimestamp)
-        val diff = (now - then).inWholeSeconds.coerceAtLeast(0)
-        when {
-            diff < 60 -> "just now"
-            diff < 3600 -> "${diff / 60}m ago"
-            diff < 86400 -> "${diff / 3600}h ago"
-            diff < 604800 -> "${diff / 86400}d ago"
-            else -> "${diff / 604800}w ago"
-        }
-    } catch (e: Exception) {
-        ""
     }
 }
