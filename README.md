@@ -137,6 +137,9 @@ TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres bash sc
 ### Mobile
 Open `mobile/` in Android Studio. Point the shared module's Supabase client at your project URL/anon key. For a locally running backend from an Android emulator, use `http://10.0.2.2:3000`; from a physical device on the same network, use your machine's LAN IP (plain HTTP is blocked by default: add a cleartext exception in a debug-only `src/debug/res/xml/network_security_config.xml` rather than in `src/main`, so release builds never allow it).
 
+### Release builds
+The version is `versionName` in `mobile/version.properties` (`MAJOR.MINOR.PATCH`); `versionCode` is derived from it (1.2.3 becomes 10203), so bump the name for every Play Store upload. Release builds are signed with the upload key named in `mobile/keystore.properties` (git-ignored; copy `keystore.properties.example`). Without that file they fall back to the debug key, which is fine for `installRelease` on your own phone but can't be uploaded. Keep the `.jks` outside the repo and back it up. Build the Play bundle with `./gradlew :androidApp:bundleRelease`.
+
 ## Next up
 
 1. **ViewModel refactor**, screen by screen, smallest first — the largest item above.
