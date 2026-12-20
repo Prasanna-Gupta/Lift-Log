@@ -2,6 +2,7 @@ package com.asur.gymapp.diet
 
 import com.asur.gymapp.core.FoodDetail
 import com.asur.gymapp.core.FoodSearchResult
+import com.asur.gymapp.core.FoodServiceException
 import com.asur.gymapp.core.getFoodPortions
 import com.asur.gymapp.core.searchFood
 
@@ -90,7 +91,7 @@ class FoodSearchViewModel(
                 // Replaced by a newer search, which owns the spinner now.
                 throw e
             } catch (e: Exception) {
-                _uiState.update { it.copy(searching = false, error = "Search failed. ${e.message}") }
+                _uiState.update { it.copy(searching = false, error = (e as? FoodServiceException)?.message ?: "Search failed. ${e.message}") }
             }
         }
     }
@@ -107,7 +108,7 @@ class FoodSearchViewModel(
                 throw e
             } catch (e: Exception) {
                 _uiState.update {
-                    it.copy(loadingFood = false, error = "Couldn't load portion data. ${e.message}")
+                    it.copy(loadingFood = false, error = (e as? FoodServiceException)?.message ?: "Couldn't load portion data. ${e.message}")
                 }
             }
         }

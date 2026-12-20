@@ -98,8 +98,6 @@ data class UserProfileUpdate(
     val gender: String? = null,
     val activity_level: String? = null,
     val goal: String? = null,
-    val nudge_cutoff_time: String? = null,
-    val nudge_enabled: Boolean? = null,
     val unit_preference: String? = null,
     val feed_visible: Boolean? = null,
     val onboarding_completed: Boolean? = null
@@ -117,8 +115,6 @@ data class UserProfileRow(
     val activity_level: String? = null,
     val goal: String? = null,
     val unit_preference: String = "metric",
-    val nudge_cutoff_time: String? = null,
-    val nudge_enabled: Boolean? = null,
     val feed_visible: Boolean? = null,
     val feed_visible_workouts: Boolean? = true,
     val feed_visible_diet: Boolean? = true,

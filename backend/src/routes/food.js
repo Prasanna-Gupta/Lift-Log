@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { createCache, createRateLimiter, normaliseQuery, validFdcId } from '../foodGuard.js';
 
 const USDA_BASE = 'https://api.nal.usda.gov/fdc/v1';
 
@@ -36,13 +37,39 @@ function extractNutrientsFromDetailResult(foodNutrients = []) {
   };
 }
 
+// Per phone (by IP): plenty for someone typing a search. Overall: under the
+// key's hourly USDA quota. Cached answers count against neither.
+const perClient = createRateLimiter({ limit: 30, windowMs: 60_000 });
+const overall = createRateLimiter({ limit: 800, windowMs: 60 * 60_000 });
+const searchCache = createCache({ max: 500, ttlMs: 24 * 60 * 60_000 });
+const portionsCache = createCache({ max: 1000, ttlMs: 7 * 24 * 60 * 60_000 });
+
+/** Applies both limits; sends the 429 itself and returns false when over. */
+function allow(request, reply) {
+  if (!perClient.check(request.ip)) {
+    reply.code(429).header('Retry-After', perClient.retryAfter(request.ip))
+      .send({ error: 'Too many food searches. Wait a moment and try again.' });
+    return false;
+  }
+  if (!overall.check('usda')) {
+    reply.code(429).header('Retry-After', overall.retryAfter('usda'))
+      .send({ error: 'Food search is busy right now. Try again in a few minutes.' });
+    return false;
+  }
+  return true;
+}
+
 export default async function foodRoutes(fastify) {
   // GET /food/search?q=banana
   fastify.get('/food/search', async (request, reply) => {
-    const { q } = request.query;
-    if (!q || q.trim().length === 0) {
-      return reply.code(400).send({ error: 'Query parameter "q" is required' });
+    const q = normaliseQuery(request.query.q);
+    if (!q) {
+      return reply.code(400).send({ error: 'Query parameter "q" is required (at most 100 characters)' });
     }
+    const cacheKey = q.toLowerCase();
+    const cached = searchCache.get(cacheKey);
+    if (cached) return cached;
+    if (!allow(request, reply)) return reply;
 
     const apiKey = process.env.USDA_API_KEY;
     if (!apiKey) {
@@ -66,15 +93,23 @@ export default async function foodRoutes(fastify) {
         ...extractNutrientsFromSearchResult(food.foodNutrients),
       }));
 
+      searchCache.set(cacheKey, results);
       return results;
     } catch (err) {
-      return reply.code(502).send({ error: `Failed to reach USDA API: ${err.message}` });
+      request.log.error(err, 'USDA request failed');
+      return reply.code(502).send({ error: 'Could not reach the food database' });
     }
   });
 
   // GET /food/:fdcId/portions
   fastify.get('/food/:fdcId/portions', async (request, reply) => {
     const { fdcId } = request.params;
+    if (!validFdcId(fdcId)) {
+      return reply.code(400).send({ error: 'fdcId must be a number' });
+    }
+    const cached = portionsCache.get(fdcId);
+    if (cached) return cached;
+    if (!allow(request, reply)) return reply;
     const apiKey = process.env.USDA_API_KEY;
     if (!apiKey) {
       return reply.code(500).send({ error: 'USDA_API_KEY not configured on server' });
@@ -120,14 +155,17 @@ export default async function foodRoutes(fastify) {
 
       portions.push({ label: '100g', grams: 100 });
 
-      return {
+      const detail = {
         fdcId: data.fdcId,
         description: data.description,
         ...baseNutrients,
         portions,
       };
+      portionsCache.set(fdcId, detail);
+      return detail;
     } catch (err) {
-      return reply.code(502).send({ error: `Failed to reach USDA API: ${err.message}` });
+      request.log.error(err, 'USDA request failed');
+      return reply.code(502).send({ error: 'Could not reach the food database' });
     }
   });
 }

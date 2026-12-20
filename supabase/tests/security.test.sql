@@ -92,7 +92,7 @@ do $$ declare f text; begin
   foreach f in array array['public.create_group(text)', 'public.delete_group(uuid)', 'public.get_group_leaderboard(uuid)',
       'public.get_local_food_portions(bigint)', 'public.get_template_counts(uuid)', 'public.get_today_calories_burned(uuid,date)',
       'public.join_group_via_code(text)', 'public.leave_group(uuid)', 'public.save_workout_with_sets(text,date,jsonb)',
-      'public.save_workout_template(text,uuid[])', 'public.update_workout_with_sets(uuid,text,date,jsonb)', 'public.search_local_foods(text,integer)', 'public.is_member_of(uuid)',
+      'public.save_workout_template(text,uuid[])', 'public.update_workout_with_sets(uuid,text,date,jsonb)', 'public.claim_device_token(text)', 'public.search_local_foods(text,integer)', 'public.is_member_of(uuid)',
       'public.is_member_of_any_shared_group(uuid)', 'public.shares_group_with(uuid)'] loop
     if not has_function_privilege('authenticated', f, 'execute') then raise exception 'FAIL 2d: signed-in users lost access to %', f; end if;
   end loop;

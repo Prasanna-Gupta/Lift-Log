@@ -4,6 +4,7 @@ import com.asur.gymapp.core.StreakRow
 import com.asur.gymapp.core.UserProfileRow
 import com.asur.gymapp.core.supabase
 import com.asur.gymapp.notifications.fetchUnreadNotificationCount
+import com.asur.gymapp.notifications.unregisterFcmToken
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -79,7 +80,11 @@ class ProfileViewModel(
     private val fetchAll: suspend () -> ProfileData = { fetchProfileData() },
     private val fetchUnread: suspend () -> Int = { fetchUnreadNotificationCount() },
     private val savePrivacy: suspend (PrivacySetting, Boolean) -> Unit = { setting, on -> setting.save(on) },
-    private val signOut: suspend () -> Unit = { supabase.auth.signOut() },
+    private val signOut: suspend () -> Unit = {
+        // First, while still signed in: this phone stops getting this account's pushes.
+        unregisterFcmToken()
+        supabase.auth.signOut()
+    },
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ProfileUiState())
