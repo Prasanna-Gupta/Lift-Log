@@ -85,17 +85,7 @@ fun LoginScreen(onLoggedIn: () -> Unit) {
                 .padding(horizontal = 28.dp)
         ) {
             Spacer(Modifier.weight(1f))
-            val tileShape = RoundedCornerShape(26.dp)
-            Box(
-                modifier = Modifier.size(88.dp)
-                    .clip(tileShape)
-                    .background(AppColors.AccentContainerDim)
-                    .border(1.dp, AppColors.AccentContainer, tileShape)
-                    .padding(Spacing.md),
-                contentAlignment = Alignment.Center
-            ) {
-                LogoImage(modifier = Modifier.fillMaxSize())
-            }
+            LogoImage(modifier = Modifier.size(104.dp))
             Spacer(Modifier.height(28.dp))
             Text(
                 buildAnnotatedString {

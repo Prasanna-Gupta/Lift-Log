@@ -14,7 +14,6 @@ import com.asur.gymapp.progress.ProgressPhotosScreen
 import com.asur.gymapp.progress.ProgressScreen
 import com.asur.gymapp.progress.logWeightQuick
 import com.asur.gymapp.ui.AppColors
-import com.asur.gymapp.ui.BottomFadeOverlay
 import com.asur.gymapp.ui.ErrorState
 import com.asur.gymapp.ui.LoadingState
 import com.asur.gymapp.ui.NavBarClearance
@@ -260,7 +259,6 @@ fun ProfileScreen(
                 Spacer(Modifier.height(NavBarClearance))
             }
         }
-        BottomFadeOverlay()
     }
 
     if (showLogWeight) {
