@@ -174,7 +174,9 @@ data class FeedItem(
     val cardio_activity_type: String? = null,
     val cardio_title: String? = null,
     val cardio_calories: Int? = null,
-    val cardio_duration_minutes: Double? = null
+    val cardio_duration_minutes: Double? = null,
+    val steps_count: Int? = null,
+    val steps_active_calories: Int? = null
 )
 
 @Serializable

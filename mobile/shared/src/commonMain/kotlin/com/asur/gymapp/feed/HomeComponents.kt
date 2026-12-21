@@ -1,5 +1,6 @@
 package com.asur.gymapp.feed
 
+import com.asur.gymapp.profile.formatThousands
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -11,6 +12,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
@@ -308,7 +310,11 @@ internal fun FeedPostCard(
     modifier: Modifier = Modifier,
 ) {
     val latest = group.entries.first()
-    val verb = if (latest.activity_type == "diet") "Logged" else "Trained"
+    val verb = when (latest.activity_type) {
+        "diet" -> "Logged"
+        "steps" -> "Moved"
+        else -> "Trained"
+    }
     val ago = relativeTime(latest.created_at)
     KzCard(modifier = modifier, contentPadding = 14.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -399,6 +405,11 @@ private fun feedEntryText(item: FeedItem): Triple<ImageVector, String, String> =
                 append("$it cal")
             }
         }
+    )
+    "steps" -> Triple(
+        Icons.AutoMirrored.Filled.DirectionsWalk,
+        "${formatThousands(item.steps_count ?: 0)} steps",
+        item.steps_active_calories?.takeIf { it > 0 }?.let { "$it kcal active" } ?: "Today"
     )
     else -> Triple(Icons.Filled.FitnessCenter, "Logged activity", "")
 }
