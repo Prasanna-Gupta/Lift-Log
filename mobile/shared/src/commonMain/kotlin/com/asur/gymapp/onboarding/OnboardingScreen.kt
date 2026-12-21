@@ -25,9 +25,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import com.asur.gymapp.ui.KzIcons
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -179,7 +177,7 @@ private fun StepTopBar(step: OnboardingStep, onBack: () -> Unit) {
     ) {
         if (step.ordinal > 0) {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", modifier = Modifier.size(22.dp))
+                Icon(KzIcons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", modifier = Modifier.size(22.dp))
             }
         } else {
             Spacer(Modifier.size(48.dp))
@@ -419,7 +417,7 @@ private fun ReviewStep(answers: OnboardingAnswers, onEdit: (OnboardingStep) -> U
                 Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
                 Text(value, style = MaterialTheme.typography.titleSmall)
                 Spacer(Modifier.width(6.dp))
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Change $label", tint = AppColors.TextTertiary, modifier = Modifier.size(18.dp))
+                Icon(KzIcons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Change $label", tint = AppColors.TextTertiary, modifier = Modifier.size(18.dp))
             }
         }
     }

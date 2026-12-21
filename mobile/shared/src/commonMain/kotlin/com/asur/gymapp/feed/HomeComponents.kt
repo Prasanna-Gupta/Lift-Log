@@ -11,17 +11,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.EmojiEvents
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FitnessCenter
-import androidx.compose.material.icons.filled.PersonAdd
-import androidx.compose.material.icons.filled.Restaurant
+import com.asur.gymapp.ui.KzIcons
+import com.asur.gymapp.ui.rememberCopyText
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -33,8 +24,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -88,7 +77,7 @@ internal fun HomeHeader(firstName: String?, showInvite: Boolean, onInvite: () ->
                     .clickable(onClick = onInvite),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Filled.PersonAdd, contentDescription = "Invite to group", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                Icon(KzIcons.Filled.PersonAdd, contentDescription = "Invite to group", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
             }
         }
     }
@@ -152,7 +141,7 @@ internal fun GroupPills(
                 contentAlignment = Alignment.Center
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.Add, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+                    Icon(KzIcons.Filled.Add, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
                     Text("New", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -226,7 +215,7 @@ private fun MemberAvatar(name: String, initial: String, avatarUrl: String?, acti
                         .border(2.dp, MaterialTheme.colorScheme.surface, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Filled.Check, contentDescription = "Trained today", tint = AppColors.OnAccent, modifier = Modifier.size(11.dp))
+                    Icon(KzIcons.Filled.Check, contentDescription = "Trained today", tint = AppColors.OnAccent, modifier = Modifier.size(11.dp))
                 }
             }
         }
@@ -307,6 +296,7 @@ internal fun FeedPostCard(
     myUserId: String?,
     onOpenWorkout: (String) -> Unit,
     onOpenDiet: (String) -> Unit,
+    onOpenCardio: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val latest = group.entries.first()
@@ -340,7 +330,7 @@ internal fun FeedPostCard(
                 when (item.activity_type) {
                     "workout" -> onOpenWorkout(refId)
                     "diet" -> onOpenDiet(refId)
-                    // cardio entries have no detail screen yet
+                    "cardio" -> onOpenCardio(refId)
                 }
             }
         }
@@ -349,7 +339,7 @@ internal fun FeedPostCard(
 
 @Composable
 private fun FeedEntryTile(item: FeedItem, onClick: () -> Unit) {
-    val tappable = item.activity_type == "workout" || item.activity_type == "diet"
+    val tappable = item.reference_id != null && item.activity_type in setOf("workout", "diet", "cardio")
     val (icon, title, meta) = feedEntryText(item)
     Row(
         modifier = Modifier.fillMaxWidth()
@@ -375,7 +365,7 @@ private fun FeedEntryTile(item: FeedItem, onClick: () -> Unit) {
         }
         if (tappable) {
             Icon(
-                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                KzIcons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = null,
                 tint = AppColors.TextTertiary,
                 modifier = Modifier.size(18.dp)
@@ -386,32 +376,26 @@ private fun FeedEntryTile(item: FeedItem, onClick: () -> Unit) {
 
 private fun feedEntryText(item: FeedItem): Triple<ImageVector, String, String> = when (item.activity_type) {
     "workout" -> Triple(
-        Icons.Filled.FitnessCenter,
+        KzIcons.Filled.FitnessCenter,
         item.workout_title ?: "Workout",
         item.workout_exercise_count?.let { if (it == 1) "1 exercise" else "$it exercises" } ?: ""
     )
     "diet" -> Triple(
-        Icons.Filled.Restaurant,
+        KzIcons.Filled.Restaurant,
         item.meal_label ?: "Meal",
         "${item.diet_calories ?: 0} cal · ${item.diet_protein_g?.toInt() ?: 0} g protein"
     )
     "cardio" -> Triple(
-        Icons.Filled.Favorite,
-        item.cardio_title ?: item.cardio_activity_type ?: "Cardio",
-        buildString {
-            item.cardio_duration_minutes?.let { append("${it.toInt()} min") }
-            item.cardio_calories?.let {
-                if (isNotEmpty()) append(" · ")
-                append("$it cal")
-            }
-        }
+        cardioIconFor(item.cardio_activity_type),
+        item.cardio_title?.takeIf { it.isNotBlank() } ?: item.cardio_activity_type ?: "Cardio",
+        cardioFeedMeta(item.cardio_duration_minutes, item.cardio_distance_meters, item.cardio_calories)
     )
     "steps" -> Triple(
-        Icons.AutoMirrored.Filled.DirectionsWalk,
+        KzIcons.AutoMirrored.Filled.DirectionsWalk,
         "${formatThousands(item.steps_count ?: 0)} steps",
         item.steps_active_calories?.takeIf { it > 0 }?.let { "$it kcal active" } ?: "Today"
     )
-    else -> Triple(Icons.Filled.FitnessCenter, "Logged activity", "")
+    else -> Triple(KzIcons.Filled.FitnessCenter, "Logged activity", "")
 }
 
 @Composable
@@ -426,7 +410,7 @@ internal fun EmptyFeedCard(groupName: String, onLogWorkout: () -> Unit) {
             modifier = Modifier.size(56.dp).clip(CircleShape).background(AppColors.AccentContainer),
             contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.Filled.FitnessCenter, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+            Icon(KzIcons.Filled.FitnessCenter, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
         }
         Spacer(Modifier.height(Spacing.md))
         Text("Nobody's trained today", style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
@@ -463,7 +447,7 @@ internal fun LeaderboardSection(entries: List<LeaderboardEntry>, myUserId: Strin
         Spacer(Modifier.height(Spacing.md))
 
         if (entries.isEmpty()) {
-            MessageState(title = "No members yet", icon = Icons.Filled.EmojiEvents)
+            MessageState(title = "No members yet", icon = KzIcons.Filled.EmojiEvents)
             return@Column
         }
 
@@ -587,7 +571,7 @@ private fun workoutsLabel(n: Long) = if (n == 1L) "1 workout" else "$n workouts"
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun InviteSheet(group: GroupRow, onDismiss: () -> Unit) {
-    val clipboard = LocalClipboardManager.current
+    val copyText = rememberCopyText()
     val share = rememberShareText()
     var copied by remember { mutableStateOf(false) }
 
@@ -614,14 +598,14 @@ internal fun InviteSheet(group: GroupRow, onDismiss: () -> Unit) {
                     modifier = Modifier.weight(1f).height(52.dp).clip(outline)
                         .border(1.dp, MaterialTheme.colorScheme.outline, outline)
                         .clickable {
-                            clipboard.setText(AnnotatedString(group.invite_code))
+                            copyText(group.invite_code)
                             copied = true
                         },
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
-                        if (copied) Icons.Filled.Check else Icons.Filled.ContentCopy,
+                        if (copied) KzIcons.Filled.Check else KzIcons.Filled.ContentCopy,
                         contentDescription = null,
                         tint = if (copied) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.size(16.dp)

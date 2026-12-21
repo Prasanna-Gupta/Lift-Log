@@ -1,5 +1,6 @@
 package com.asur.gymapp.profile
 
+import com.asur.gymapp.core.logDateForNow
 import com.asur.gymapp.ui.AppColors
 
 import androidx.compose.foundation.background
@@ -14,7 +15,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import kotlinx.datetime.*
-import kotlin.time.Clock
 
 private val Gap = 4.dp
 private val dayLabels = listOf("M", "", "W", "", "F", "", "")
@@ -26,7 +26,9 @@ private val dayLabels = listOf("M", "", "W", "", "F", "", "")
  */
 @Composable
 fun StreakHeatmap(activeDates: Set<String>, weeks: Int = 12) {
-    val today = remember { Clock.System.todayIn(TimeZone.currentSystemDefault()) }
+    // Same day boundary as the logs themselves (04:00 IST), so a set logged
+    // at 01:00 lights up the cell the streak counted it on.
+    val today = remember { LocalDate.parse(logDateForNow()) }
     val gridEnd = today.plus(7 - today.dayOfWeek.isoDayNumber, DateTimeUnit.DAY)
     val gridStart = gridEnd.minus(weeks * 7 - 1, DateTimeUnit.DAY)
 

@@ -34,7 +34,7 @@ Android only for now. Shared with friends as a signed APK through [GitHub Releas
 ├── backend/                Fastify server: /food/* proxy, /internal/run-checks, notification rules and copy
 │   └── test/               node --test suites
 ├── supabase/
-│   ├── migrations/         0001 baseline … 0011, applied in filename order
+│   ├── migrations/         0001 baseline … 0012, applied in filename order
 │   └── tests/              SQL suites run against a throwaway Postgres
 ├── scripts/                test_db.sh (build a DB from migrations and run the suites), dump_schema.sh
 ├── docs/                   Runbooks
@@ -73,9 +73,9 @@ Database changes ship as numbered files in `supabase/migrations/`. Run a new one
 
 | Job | What it runs |
 | --- | --- |
-| Migrations and SQL tests | Builds a database from every migration on Postgres 17, then runs the 12 suites in `supabase/tests/` (streaks, feed and cardio/steps visibility, RLS and grants, notification prefs, device tokens, workout RPCs, …) |
+| Migrations and SQL tests | Builds a database from every migration on Postgres 17, then runs the 13 suites in `supabase/tests/` (streaks, feed and cardio/steps visibility, RLS and grants, notification prefs, device tokens, workout RPCs, …) |
 | Backend | `npm ci`, `node --check` on every file, `npm test` (food proxy limits, route allow-list, notification rules), `npm audit` |
-| Shared module | `./gradlew :shared:testAndroidHostTest`: 258 tests covering targets, dates, formatting, and every screen's ViewModel |
+| Shared module | `./gradlew :shared:testAndroidHostTest`: 260 tests covering targets, dates, formatting, and every screen's ViewModel |
 
 Locally:
 
@@ -117,10 +117,9 @@ npm run dev            # GET /health returns {"status":"ok"}
 - **Not on the Play Store.** Distribution is by APK. Play would also need in-app account deletion and a hosted privacy policy.
 - **Band workouts have no detail screen** yet. Tapping one in the feed does nothing.
 
-## Known technical debt
+## Conventions worth knowing
 
-- The 4 AM day rollover uses the device time zone in the app and IST on the backend. They agree until someone travels.
-- The first streak row for a brand-new user has no `on conflict`, so two first sets saved at the same moment from two devices could collide.
-- `LocalClipboardManager` is deprecated (Home feed invite code).
-- `materialIconsExtended` is pinned at 1.7.3 and deprecated in favour of Material Symbols resources.
-- `firebase-messaging-ktx` is pinned in `shared/build.gradle.kts` while the version catalog has an unused entry.
+- **Days are IST days.** A log date is the date in Asia/Kolkata, and anything before 04:00 still counts as the previous day. The app (`AppTimeZone` and `logDateForNow()` in `core/DateUtils.kt`) and the reminder job (`backend/src/nudgeScheduler.js`) must use the same rule, so change both together.
+- **Icons live in `ui/KzIcons.kt`.** It holds copies of the Material icon paths the app uses (`KzIcons.Filled.Add`, `KzIcons.Outlined.Delete`, …). To add one, copy its path data from the Material icons source instead of bringing back the deprecated `material-icons-extended` library.
+- **Copy to the clipboard with `rememberCopyText()`** (`ui/CopyText.kt`), not `LocalClipboardManager`, which Compose deprecated.
+- **Dependency versions belong in `mobile/gradle/libs.versions.toml`.**

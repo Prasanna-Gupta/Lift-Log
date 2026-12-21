@@ -8,7 +8,9 @@ import android.util.Log
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
+import androidx.health.connect.client.records.DistanceRecord
 import androidx.health.connect.client.records.ExerciseSessionRecord
+import androidx.health.connect.client.records.HeartRateRecord
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.TotalCaloriesBurnedRecord
 import androidx.health.connect.client.request.AggregateRequest
@@ -65,6 +67,10 @@ val HEALTH_PERMISSIONS = setOf(
     HealthPermission.getReadPermission(StepsRecord::class),
     HealthPermission.getReadPermission(TotalCaloriesBurnedRecord::class),
     HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class),
+    // For the cardio detail screen. Adding them means people who connected
+    // before tap Connect once more.
+    HealthPermission.getReadPermission(DistanceRecord::class),
+    HealthPermission.getReadPermission(HeartRateRecord::class),
 )
 
 /**
@@ -88,6 +94,9 @@ private data class CardioSessionInsert(
     val end_time: String,
     val calories_burned: Int? = null,
     val distance_meters: Double? = null,
+    val avg_heart_rate: Int? = null,
+    val min_heart_rate: Int? = null,
+    val max_heart_rate: Int? = null,
     val date: String
 )
 
@@ -140,19 +149,29 @@ actual suspend fun syncHealthConnectData(): HealthSyncResult {
         var saved = 0
         var failed = 0
         for (session in sessions) {
-            val caloriesResult = try {
+            // One request for every number the detail screen shows. A band that
+            // records no distance or heart rate just leaves those out (null).
+            val totals = try {
                 client.aggregate(
                     AggregateRequest(
-                        metrics = setOf(TotalCaloriesBurnedRecord.ENERGY_TOTAL),
+                        metrics = setOf(
+                            TotalCaloriesBurnedRecord.ENERGY_TOTAL,
+                            DistanceRecord.DISTANCE_TOTAL,
+                            HeartRateRecord.BPM_AVG,
+                            HeartRateRecord.BPM_MIN,
+                            HeartRateRecord.BPM_MAX,
+                        ),
                         timeRangeFilter = TimeRangeFilter.between(session.startTime, session.endTime)
                     )
                 )
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                Log.e("HealthConnect", "Session ${session.metadata.id} totals failed: ${e.message}")
                 null
             }
-            val calories = caloriesResult?.get(TotalCaloriesBurnedRecord.ENERGY_TOTAL)?.inKilocalories?.toInt()
+            val calories = totals?.get(TotalCaloriesBurnedRecord.ENERGY_TOTAL)?.inKilocalories?.toInt()
+            val distanceMeters = totals?.get(DistanceRecord.DISTANCE_TOTAL)?.inMeters?.takeIf { it > 0.0 }
             val sessionDate = session.startTime.atZone(zone).toLocalDate().toString()
 
             try {
@@ -165,6 +184,10 @@ actual suspend fun syncHealthConnectData(): HealthSyncResult {
                         start_time = session.startTime.toString(),
                         end_time = session.endTime.toString(),
                         calories_burned = calories,
+                        distance_meters = distanceMeters,
+                        avg_heart_rate = totals?.get(HeartRateRecord.BPM_AVG)?.toInt(),
+                        min_heart_rate = totals?.get(HeartRateRecord.BPM_MIN)?.toInt(),
+                        max_heart_rate = totals?.get(HeartRateRecord.BPM_MAX)?.toInt(),
                         date = sessionDate
                     )
                 ) { onConflict = "user_id, external_id" }

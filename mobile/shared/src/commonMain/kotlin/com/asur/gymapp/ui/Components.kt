@@ -14,8 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -197,7 +195,7 @@ fun ErrorState(title: String, message: String?, onRetry: () -> Unit, modifier: M
     MessageState(
         title = title,
         body = message,
-        icon = Icons.Filled.CloudOff,
+        icon = KzIcons.Filled.CloudOff,
         actionLabel = "Try again",
         onAction = onRetry,
         modifier = modifier

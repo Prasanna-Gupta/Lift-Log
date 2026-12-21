@@ -14,6 +14,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.plus
 import kotlin.coroutines.cancellation.CancellationException
 
 /** What a feed detail screen can be showing. */
@@ -108,6 +110,10 @@ class WorkoutDetailViewModel(
     fetch: suspend (String) -> WorkoutDetail? = { fetchFullWorkoutDetail(it) },
 ) : DetailViewModel<WorkoutDetail>(fetch)
 
+class CardioDetailViewModel(
+    fetch: suspend (String) -> CardioDetail? = { fetchFullCardioDetail(it) },
+) : DetailViewModel<CardioDetail>(fetch)
+
 class DietDetailViewModel(
     fetch: suspend (String) -> DietDetail? = { id -> fetchDietLogDetail(id)?.let { (log, owner) -> DietDetail(log, owner) } },
 ) : DetailViewModel<DietDetail>(fetch)
@@ -124,4 +130,26 @@ suspend fun fetchFullWorkoutDetail(workoutId: String): WorkoutDetail? = coroutin
         return@coroutineScope null
     }
     WorkoutDetail(header, owner, groupWorkoutSets(sets.await()))
+}
+
+/**
+ * The session, then its owner and their week alongside each other (both
+ * need the session's user id and date first).
+ */
+suspend fun fetchFullCardioDetail(
+    sessionId: String,
+    fetchSession: suspend (String) -> CardioSessionRow? = ::fetchCardioSession,
+    fetchOwner: suspend (String) -> UserProfileRow? = ::fetchUserProfile,
+    fetchWeek: suspend (userId: String, from: String, to: String) -> List<CardioSessionRow> = ::fetchCardioSessionsBetween,
+): CardioDetail? = coroutineScope {
+    val session = fetchSession(sessionId) ?: return@coroutineScope null
+    val monday = sessionDate(session)?.let(::weekStartOf)
+    val owner = async { fetchOwner(session.user_id) }
+    val week = async {
+        if (monday == null) listOf(session)
+        else fetchWeek(session.user_id, monday.toString(), monday.plus(DatePeriod(days = 6)).toString())
+            // A session synced between the two reads still shows on its own screen.
+            .let { rows -> if (rows.any { it.id == session.id }) rows else rows + session }
+    }
+    CardioDetail(session, owner.await(), week.await())
 }

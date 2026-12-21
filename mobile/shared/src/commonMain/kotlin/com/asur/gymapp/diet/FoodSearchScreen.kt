@@ -21,15 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.SearchOff
+import com.asur.gymapp.ui.KzIcons
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -92,7 +84,7 @@ fun FoodSearchScreen(
                 .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(Icons.Filled.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+            Icon(KzIcons.Filled.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(10.dp))
             Box(modifier = Modifier.weight(1f)) {
                 if (query.isEmpty()) {
@@ -111,7 +103,7 @@ fun FoodSearchScreen(
             }
             if (query.isNotEmpty()) {
                 IconButton(onClick = viewModel::onClearQuery, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.Filled.Close, contentDescription = "Clear", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+                    Icon(KzIcons.Filled.Close, contentDescription = "Clear", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
                 }
             }
         }
@@ -130,13 +122,13 @@ fun FoodSearchScreen(
             state.results == null -> MessageState(
                 title = "Find a food",
                 body = "Search the USDA database. Results show calories per 100 g.",
-                icon = Icons.Filled.Search,
+                icon = KzIcons.Filled.Search,
                 modifier = Modifier.padding(top = Spacing.xxl)
             )
             results.isEmpty() -> MessageState(
                 title = "No results for \"${state.resultsQuery}\"",
                 body = "Try a simpler name, like \"rice\" or \"egg\".",
-                icon = Icons.Filled.SearchOff,
+                icon = KzIcons.Filled.SearchOff,
                 modifier = Modifier.padding(top = Spacing.xxl)
             )
             else -> LazyColumn(
@@ -175,7 +167,7 @@ private fun ScreenHeader(title: String, onBack: () -> Unit, subtitle: String? = 
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", modifier = Modifier.size(22.dp))
+                Icon(KzIcons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", modifier = Modifier.size(22.dp))
             }
             Text(
                 title,
@@ -219,7 +211,7 @@ private fun FoodResultRow(result: FoodSearchResult, onClick: () -> Unit) {
             Text("kcal", style = MaterialTheme.typography.labelMedium, color = AppColors.TextTertiary)
         }
         Icon(
-            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            KzIcons.AutoMirrored.Filled.KeyboardArrowRight,
             contentDescription = null,
             tint = AppColors.TextTertiary,
             modifier = Modifier.padding(start = Spacing.xs).size(20.dp)
@@ -356,7 +348,7 @@ private fun PortionRow(portion: FoodPortion, selected: Boolean, onClick: () -> U
                 modifier = Modifier.size(20.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Filled.Check, contentDescription = null, tint = AppColors.OnAccent, modifier = Modifier.size(13.dp))
+                Icon(KzIcons.Filled.Check, contentDescription = null, tint = AppColors.OnAccent, modifier = Modifier.size(13.dp))
             }
         } else {
             Box(modifier = Modifier.size(20.dp).border(1.5.dp, MaterialTheme.colorScheme.outline, CircleShape))
@@ -379,7 +371,7 @@ private fun QuantityStepper(text: String, onTextChange: (String) -> Unit, onStep
             .padding(6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        StepButton(icon = Icons.Filled.Remove, label = "Less", onClick = { onStep(false) })
+        StepButton(icon = KzIcons.Filled.Remove, label = "Less", onClick = { onStep(false) })
         BasicTextField(
             value = text,
             onValueChange = onTextChange,
@@ -389,7 +381,7 @@ private fun QuantityStepper(text: String, onTextChange: (String) -> Unit, onStep
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             modifier = Modifier.weight(1f)
         )
-        StepButton(icon = Icons.Filled.Add, label = "More", onClick = { onStep(true) })
+        StepButton(icon = KzIcons.Filled.Add, label = "More", onClick = { onStep(true) })
     }
 }
 

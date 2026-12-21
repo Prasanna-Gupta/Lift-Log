@@ -3,6 +3,8 @@ package com.asur.gymapp.core
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlin.test.Test
+import kotlin.time.ExperimentalTime
+import kotlin.time.Instant
 import kotlin.test.assertEquals
 
 /**
@@ -78,5 +80,25 @@ class DateUtilsTest {
         assertEquals(0, ageFromDob(dob, LocalDate(2026, 6, 1)))
         assertEquals(0, ageFromDob(dob, LocalDate(2027, 1, 9)))
         assertEquals(1, ageFromDob(dob, LocalDate(2027, 1, 10)))
+    }
+
+    @OptIn(ExperimentalTime::class)
+    @Test
+    fun logDateIsCountedInIstWhateverTheDeviceZone() {
+        // 23:30 IST on 1 March: same day.
+        assertEquals("2026-03-01", logDateAt(Instant.parse("2026-03-01T18:00:00Z")))
+        // 01:30 IST on 2 March: still 1 March under the 04:00 rule.
+        assertEquals("2026-03-01", logDateAt(Instant.parse("2026-03-01T20:00:00Z")))
+        // 04:00 IST on 2 March: the new day starts.
+        assertEquals("2026-03-02", logDateAt(Instant.parse("2026-03-01T22:30:00Z")))
+        // 05:30 IST on 2 March is 00:00 in UTC. A phone set to UTC used to
+        // file this under 1 March (before its own 04:00); the server, which
+        // counts in IST, already saw 2 March.
+        assertEquals("2026-03-02", logDateAt(Instant.parse("2026-03-02T00:00:00Z")))
+    }
+
+    @Test
+    fun appTimeZoneIsIst() {
+        assertEquals("Asia/Kolkata", AppTimeZone.id)
     }
 }

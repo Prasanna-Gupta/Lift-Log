@@ -22,10 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Restaurant
-import androidx.compose.material.icons.filled.Search
+import com.asur.gymapp.ui.KzIcons
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -333,7 +330,7 @@ private fun LogFoodButton(onClick: () -> Unit) {
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(Icons.Filled.Search, contentDescription = null, tint = AppColors.OnAccent, modifier = Modifier.size(18.dp))
+        Icon(KzIcons.Filled.Search, contentDescription = null, tint = AppColors.OnAccent, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(Spacing.sm))
         Text("Log food", style = MaterialTheme.typography.labelLarge, color = AppColors.OnAccent)
     }
@@ -354,7 +351,7 @@ private fun EmptyDietCard() {
             modifier = Modifier.size(44.dp).clip(CircleShape).background(AppColors.AccentContainer),
             contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.Filled.Restaurant, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+            Icon(KzIcons.Filled.Restaurant, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
         }
         Spacer(Modifier.height(Spacing.sm))
         Text("Nothing logged yet", style = MaterialTheme.typography.titleSmall)
@@ -382,7 +379,7 @@ private fun DietEntryRow(entry: DietLogRow) {
             modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(AppColors.AccentContainer),
             contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.Filled.Restaurant, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+            Icon(KzIcons.Filled.Restaurant, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
         }
         Spacer(Modifier.width(Spacing.md))
         Column(modifier = Modifier.weight(1f)) {
@@ -447,7 +444,7 @@ private fun SwipeToDeleteRow(
             horizontalArrangement = Arrangement.End,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(Icons.Filled.Delete, contentDescription = null, tint = AppColors.Destructive, modifier = Modifier.size(20.dp))
+            Icon(KzIcons.Filled.Delete, contentDescription = null, tint = AppColors.Destructive, modifier = Modifier.size(20.dp))
         }
         Box(
             modifier = Modifier
