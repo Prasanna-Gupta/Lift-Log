@@ -1,152 +1,126 @@
-# KineZen (formerly "RepUp" and "Gym Consistency App")
+# KineZen
 
-A gym consistency + accountability app for a fixed friend group of 3. Built around social proof and gentle nudges — deliberately not gamified, no XP/points/competition.
+A gym consistency and accountability app for a small group of friends. You log workouts and meals, your band's steps and cardio sync in through Health Connect, and the group sees each other's activity in a shared feed with a weekly leaderboard. The push is social proof and well-timed reminders, not points or badges.
+
+Android only for now. Shared with friends as a signed APK through [GitHub Releases](https://github.com/Prasanna-Gupta/Lift-Log/releases), and the app tells people when a newer build is out.
+
+## Features
+
+- **Sign-in and onboarding:** Google sign-in (browser flow), then weight and height rulers, date of birth, activity level and goal. Calorie and macro targets come from Mifflin-St Jeor.
+- **Workout logging:** editable day cards, an 873-exercise library with muscle and equipment filters, set/kg/reps entry, templates, and drafts that survive restarts. Saving the same day again updates it instead of duplicating it.
+- **Diet logging:** food search (a local food table first, then USDA FoodData Central through the backend), portion stepper, swipe to delete, a calorie ring and macro tiles. Calories burned from the band are shown beside what you've eaten. They aren't added to the target, which already allows for your activity level.
+- **Home feed:** the group's last 3 days, grouped by person: workouts, meals, band workouts (treadmill, cycling and so on) and daily steps. A "trained today" row and a weekly leaderboard sit on top. Each kind of activity has its own privacy switch.
+- **Health Connect:** reads exercise sessions, steps and calories on app open, on demand from Profile, and every 15 minutes in the background on Android 14+.
+- **Progress:** personal records with estimated 1RM, weekly volume or sets per muscle group, a body-weight trend chart, and private progress photos.
+- **Streaks:** kept by Postgres triggers on the first logged set of a day, with a one-day grace rule.
+- **Notifications:** workout and meal reminders at times you choose, quiet hours, per-type switches, friend activity and leaderboard changes. Tapping one opens the right screen, and there's an in-app inbox.
+- **Profile:** stats, a streak heatmap, editable details and privacy switches.
+- **Self-update:** on launch the app checks the latest GitHub release and offers a download when it's newer.
 
 ## Stack
 
-- **Mobile:** Kotlin Multiplatform (KMP) + Compose Multiplatform, Android-first. iOS targets are declared but incomplete and do not currently compile — see Known limitations.
-- **Backend:** Node.js + Fastify on Render; nudge checks driven by an hourly `pg_cron` call (see [docs/nudge-scheduling.md](docs/nudge-scheduling.md))
-- **Database/Auth:** Supabase (PostgreSQL), Google OAuth via browser-based flow (not native Credential Manager — that path reliably fails on our test device)
-- **Push:** Firebase Cloud Messaging, HTTP v1 API via `firebase-admin`
-- **Food data:** USDA FoodData Central API (live), local dataset import parked
+| Part | Technology |
+| --- | --- |
+| App | Kotlin Multiplatform + Compose Multiplatform (Android target shipped), ViewModels per screen |
+| Data and auth | Supabase: Postgres with row-level security on every table, Auth (Google OAuth), Storage for progress photos |
+| Backend | Node.js + Fastify on Render. Only a USDA food proxy and the notification checks |
+| Push | Firebase Cloud Messaging (data-only messages drawn by the app) |
+| Scheduling | `pg_cron` + `pg_net` calling the backend hourly (see [docs/nudge-scheduling.md](docs/nudge-scheduling.md)) |
+| Health data | Android Health Connect |
 
-## Structure
+## Repository layout
 
 ```
-kinezen/
-├── backend/                  Fastify API — auth-gated routes, nudge checks, USDA proxy
+├── backend/                Fastify server: /food/* proxy, /internal/run-checks, notification rules and copy
+│   └── test/               node --test suites
 ├── supabase/
-│   ├── migrations/           0001 baseline … 0007, applied in order
-│   └── tests/                SQL suites run against a throwaway Postgres
-├── scripts/
-│   ├── test_db.sh            Build a database from migrations, run every suite
-│   └── dump_schema.sh        Re-dump the live schema
-├── docs/                     Runbooks
-├── mobile/
-│   ├── shared/               KMP shared code — all UI, data layer, business logic
-│   │   └── src/
-│   │       ├── commonMain/
-│   │       │   ├── kotlin/com/asur/gymapp/     App entry and shell, plus one package per feature:
-│   │       │   │     core/ (Supabase client, models, dates), ui/ (theme, pickers), auth/, onboarding/,
-│   │       │   │     feed/, workout/, diet/, progress/, profile/, notifications/
-│   │       │   └── composeResources/drawable/  Muscle-group vector drawables + logo
-│   │       ├── commonTest/   Unit tests for targets, 1RM, dates
-│   │       ├── androidMain/  expect/actual Android implementations
-│   │       └── iosMain/      Partial — see Known technical debt
-│   └── androidApp/           Android entry point, manifest, launcher icon
-└── .github/workflows/ci.yml  SQL suites, backend checks, shared-module unit tests
+│   ├── migrations/         0001 baseline … 0011, applied in filename order
+│   └── tests/              SQL suites run against a throwaway Postgres
+├── scripts/                test_db.sh (build a DB from migrations and run the suites), dump_schema.sh
+├── docs/                   Runbooks
+└── mobile/
+    ├── version.properties  The app version (single source)
+    ├── androidApp/         Android entry point, manifest, icons, R8 rules
+    └── shared/src/
+        ├── commonMain/     All UI and logic, one package per feature:
+        │                   core, ui, auth, onboarding, feed, workout, diet, progress, profile, notifications
+        ├── commonTest/     Unit and ViewModel tests
+        ├── androidMain/    Android actuals: Health Connect, FCM, notifications, storage
+        └── iosMain/        Partial (see Known limitations)
 ```
 
-## Status: core app complete, redesigned, functional
+## Building and releasing
 
-Every primary flow is built, wired to Supabase, and has been through a full visual redesign pass (dark theme, consistent card language, flat surfaces, sentence case).
+```bash
+cd mobile
+./gradlew :androidApp:assembleDebug :shared:testAndroidHostTest   # build + unit tests
+./gradlew :androidApp:installRelease                              # judge performance on this, not debug
+```
 
-**Built and working:**
-- Auth — Google OAuth, browser flow, session persistence
-- Onboarding — weight/height ruler pickers (kg/lb, cm/ft-in toggles), date-of-birth wheel picker, activity level, goal
-- Workout logging — persistent editable day-cards, full exercise picker (873-exercise library, muscle/equipment filters), SET/KG/REPS entry, workout templates
-- Diet logging — USDA food search, portion picker, calculated daily targets (Mifflin-St Jeor)
-- Home feed — grouped by user, 3-day activity window, group "trained today" status row
-- Streaks — Postgres-trigger-based, single-miss grace rule, correctly excludes empty day-cards (see below)
-- Nudges — FCM push, driven by an hourly trigger into `POST /internal/run-checks` (see [docs/nudge-scheduling.md](docs/nudge-scheduling.md))
-- Profile — stats, streak heatmap, editable details, per-metric feed visibility toggles (workouts, diet, cardio)
-- Progress — PRs with estimated 1RM, volume charts (week/month/all-time), calendar-aligned ranges
-- Progress photos — private storage, month-grouped grid, 10 MB image-only bucket
-- Cardio — Health Connect sync on Android (sessions + steps), surfaced in the feed
+Release builds use R8 and baseline profiles. They're signed with the upload key named in `mobile/keystore.properties`, which is git-ignored (copy `keystore.properties.example`). Without that file they fall back to the debug key. Keep the `.jks` outside the repo and back it up: every update has to be signed with it.
 
-### Known limitations
-- **iOS does not compile.** Both iOS targets are declared and `iosApp/` exists, but `DraftStorage`, `registerFcmToken` and `PhotoPickerLauncher` have no `actual` for Native, so `:shared:compileKotlinIosSimulatorArm64` fails. Android builds are unaffected, which is why this stayed invisible. Either the three get implemented or the targets should come out.
-- **Nudge delivery depends on an external trigger.** The backend is deployed on Render's free plan, which spins the service down after 15 idle minutes, so the in-process `node-cron` timer cannot be relied on. An hourly `pg_cron` + `pg_net` call into `POST /internal/run-checks` drives the checks instead; without that configured, nudges only fire when the service happens to be awake. Setup and verification: [docs/nudge-scheduling.md](docs/nudge-scheduling.md).
-- **USDA food search hits the live API per request.** Local database import (Foundation Foods + SR Legacy datasets) is parked pending manual download — the sandbox environment can't reach `fdc.nal.usda.gov`.
-- **No body measurements feature.** Distinct from progress photos; no schema or screen exists yet.
-- **Home feed entries aren't tappable** — no detail screen behind a feed card yet.
-- **No dedicated nudges settings screen** — cutoff time + on/off toggle live on Profile only.
-- **No body-weight trend chart** on Progress, despite `body_weight_logs` having the data.
+To ship a new version:
 
-### Known technical debt
-- **No ViewModels.** All screen state lives in `remember { mutableStateOf(...) }` — 109 of them across 10 screens, with `ProfileScreen` at 28 and `HomeFeedScreen` at 24. State is lost on rotation, navigating back re-runs every fetch, and screen logic can't be unit-tested. `lifecycle-viewmodel-compose` is already a declared dependency and entirely unused. The next planned refactor, screen by screen.
-- **The three largest screens are 870–1080 lines each**, mixing layout, state and data access in one file.
-- **`LocalClipboardManager` is deprecated** (2 sites in `HomeFeedScreen`). The replacement, `LocalClipboard`, has a suspending setter and needs a `ClipEntry`, which may want expect/actual.
-- **`materialIconsExtended` is pinned to 1.7.3 and deprecated** — Compose steers towards Material Symbols vector resources, which is a per-icon migration.
-- **`firebase-messaging-ktx` is hardcoded at 24.1.0** in `androidMain` while the version catalog declares an unused 25.1.1. Aligning them bumps the FCM client and wants an on-device test.
-- **The 4 AM day boundary is computed differently on each side.** The client uses the device timezone, the backend uses IST explicitly. They agree until a user travels.
-- **`calculateTargets` validates nothing.** Onboarding uses bounded pickers so bad input isn't reachable today, but a negative weight would produce negative targets.
-- **The first-ever streak insert has no `on conflict`** and `streaks.user_id` is unique, so two concurrent first-set saves for one user would collide and fail the save. Needs two devices at once for a brand-new user.
+1. Bump `versionName` in `mobile/version.properties`. `versionCode` is derived from it (1.2.3 becomes 10203).
+2. Run `./gradlew :androidApp:assembleRelease`.
+3. Publish a GitHub release tagged `v<versionName>` with `androidApp/build/outputs/apk/release/androidApp-release.apk` attached, not marked as a pre-release.
 
-### Fixed this cycle, worth knowing about
-- **Empty day-cards no longer inflate anything.** Creating a `workouts` row used to count as a "workout" for streaks, Profile stats, Progress totals, and the group feed — even with zero sets logged. Streak and feed triggers were moved from firing on `workouts` insert to firing on `workout_sets` insert (first set logged = the real "did a workout" event). Historical bad data was cleaned up; a `streaks.current_streak`/`longest_streak` inconsistency from before the fix was left as-is rather than retroactively recalculated.
-- **`kotlinx.datetime.Clock` unresolved under Kotlin 2.4.10.** kotlinx-datetime's `Clock` re-export doesn't resolve `.System` cleanly against newer Kotlin during metadata/iOS compilation (Android compiled fine throughout, which is what made this hard to diagnose). Fix: import `Clock` from `kotlin.time` directly with `@OptIn(ExperimentalTime::class)`, not from `kotlinx.datetime`.
-- Various `String.format`/JVM-only calls replaced with KMP-safe equivalents (these silently compile on Android but break iOS).
-- Compose Multiplatform's resource loader **cannot decode raw SVG on Android** — the 18 muscle-group illustrations had to be converted to Android Vector Drawable XML, not left as `.svg`, despite living in the same `composeResources/drawable/` folder either way.
+Installed apps older than the latest release then show an "Update available" card.
+
+Database changes ship as numbered files in `supabase/migrations/`. Run a new one in the Supabase SQL editor **before** installing the build that needs it.
 
 ## Testing and CI
 
-Three jobs run on every pull request and every push to `main`:
-
-| Job | What it does |
+| Job | What it runs |
 | --- | --- |
-| Migrations and SQL tests | Builds a database from `supabase/migrations/` against a throwaway Postgres 17, then runs all 7 suites in `supabase/tests/` |
-| Backend | `npm ci`, `node --check` on every source file, and `npm audit --omit=dev --audit-level=high` (enforcing) |
-| Shared module unit tests | `./gradlew :shared:testAndroidHostTest` — 29 tests in `commonTest` |
+| Migrations and SQL tests | Builds a database from every migration on Postgres 17, then runs the 12 suites in `supabase/tests/` (streaks, feed and cardio/steps visibility, RLS and grants, notification prefs, device tokens, workout RPCs, …) |
+| Backend | `npm ci`, `node --check` on every file, `npm test` (food proxy limits, route allow-list, notification rules), `npm audit` |
+| Shared module | `./gradlew :shared:testAndroidHostTest`: 258 tests covering targets, dates, formatting, and every screen's ViewModel |
 
-The SQL suites cover the streak state machine, RLS on the feed, the signup
-trigger, storage policies, the cardio feed triggers, the template RPC, and the
-`logged_workouts` view. The Kotlin tests cover the Mifflin-St Jeor targets,
-Epley 1RM, the week/month volume buckets and the 4 AM date rollover; their
-expected values were derived from the formulas rather than read off the
-implementation.
+Locally:
 
-Locally: `bash scripts/test_db.sh` (needs `TEST_DATABASE_URL`) and
-`cd mobile && ./gradlew :shared:testAndroidHostTest`. Not `:shared:allTests` —
-that pulls in the iOS targets, which do not compile.
+```bash
+TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres bash scripts/test_db.sh
+cd backend && npm test
+cd mobile && ./gradlew :shared:testAndroidHostTest
+```
+
+Use `testAndroidHostTest`, not `:shared:allTests`, which also builds the iOS targets.
 
 ## Security
 
-All 22 tables have RLS enabled, with 43 policies. Beyond that, migration 0004
-closed a set of holes found by auditing the live database:
-
-- `profile_summary`, a view exposing every user's email and date of birth, was dropped
-- `feed_items` ran with owner rights, bypassing RLS for any caller; it is now `security_invoker`
-- `get_group_leaderboard_internal` and `get_user_max_weight` were executable by `anon`; they are now granted to `service_role` only
-- the remaining RPCs had `anon` execute revoked and `authenticated` granted explicitly
-
-Every `SECURITY DEFINER` function pins `search_path`. Migration 0006 added a
-size limit and an image-only MIME allow-list to the progress-photos bucket,
-which previously accepted arbitrary files of any size, and recorded the
-`auth.users` signup trigger that `pg_dump` had missed.
+- Every table has row-level security. Group members can read each other's activity only where that person's privacy switch allows it. Nobody can write another user's rows.
+- The backend holds the service-role key, so it serves only the food proxy and the internal notification run. The old data routes were removed, and a test keeps the route list closed.
+- The food proxy is rate limited (30 per minute per IP, 800 per hour overall) and cached.
+- Push tokens belong to whoever signed in last on that phone (`claim_device_token`), and are removed on sign-out.
+- App backups exclude the session. No cleartext traffic is allowed.
+- `SECURITY DEFINER` functions pin `search_path`. Backend-only RPCs are granted to `service_role` only.
 
 ## Local setup
 
-### Backend
+**Backend**
+
 ```bash
 cd backend
 npm install
-cp .env.example .env   # fill in Supabase URL, service role key, USDA API key
-npm run dev
-```
-`/health` should return `{"status":"ok"}`.
-
-### Supabase
-Apply `supabase/migrations/*.sql` **in filename order** on a fresh project — 0001 is the full baseline (tables, RLS policies, exercise library seed, streak and feed triggers); 0002 onwards build on it. `pg_cron` and `pg_net` need enabling from Database → Extensions for nudge delivery.
-
-To run the SQL suites against a throwaway database:
-```bash
-TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres bash scripts/test_db.sh
+cp .env.example .env   # Supabase URL, service role key, USDA API key, Firebase service account
+npm run dev            # GET /health returns {"status":"ok"}
 ```
 
-### Mobile
-Open `mobile/` in Android Studio. Point the shared module's Supabase client at your project URL/anon key. For a locally running backend from an Android emulator, use `http://10.0.2.2:3000`; from a physical device on the same network, use your machine's LAN IP (plain HTTP is blocked by default: add a cleartext exception in a debug-only `src/debug/res/xml/network_security_config.xml` rather than in `src/main`, so release builds never allow it).
+**Supabase:** apply `supabase/migrations/*.sql` in filename order on a fresh project, then enable `pg_cron` and `pg_net` for scheduled notifications ([docs/nudge-scheduling.md](docs/nudge-scheduling.md)).
 
-### Release builds
-The version is `versionName` in `mobile/version.properties` (`MAJOR.MINOR.PATCH`); `versionCode` is derived from it (1.2.3 becomes 10203), so bump the name for every Play Store upload. Release builds are signed with the upload key named in `mobile/keystore.properties` (git-ignored; copy `keystore.properties.example`). Without that file they fall back to the debug key, which is fine for `installRelease` on your own phone but can't be uploaded. Keep the `.jks` outside the repo and back it up. Build the Play bundle with `./gradlew :androidApp:bundleRelease`.
+**Mobile:** open `mobile/` in Android Studio. To reach a local backend from the emulator use `http://10.0.2.2:3000`. Cleartext is blocked, so put any exception in a debug-only network security config, never in `src/main`.
 
-## Next up
+## Known limitations
 
-1. **ViewModel refactor**, screen by screen, smallest first — the largest item above.
-2. **Body-weight trend chart** on Progress. `body_weight_logs` already holds the data.
-3. **Home feed tap-through** to a detail screen.
-4. **Dedicated nudges settings screen**, currently buried in Profile.
-5. **Body measurements** — the only one of these needing new schema.
-6. **Decide on iOS**: implement the three missing `actual`s or drop the targets.
+- **iOS does not compile.** The iOS targets are declared, but several `actual`s are missing (photo picker, draft storage, push token). Android is the only shipped platform.
+- **Not on the Play Store.** Distribution is by APK. Play would also need in-app account deletion and a hosted privacy policy.
+- **Band workouts have no detail screen** yet. Tapping one in the feed does nothing.
 
-Then a visual pass: logo, launcher icons, typography.
+## Known technical debt
+
+- The 4 AM day rollover uses the device time zone in the app and IST on the backend. They agree until someone travels.
+- The first streak row for a brand-new user has no `on conflict`, so two first sets saved at the same moment from two devices could collide.
+- `LocalClipboardManager` is deprecated (Home feed invite code).
+- `materialIconsExtended` is pinned at 1.7.3 and deprecated in favour of Material Symbols resources.
+- `firebase-messaging-ktx` is pinned in `shared/build.gradle.kts` while the version catalog has an unused entry.
