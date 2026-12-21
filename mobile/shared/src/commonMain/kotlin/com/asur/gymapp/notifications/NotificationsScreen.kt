@@ -12,18 +12,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.outlined.ArrowDownward
-import androidx.compose.material.icons.outlined.ArrowUpward
-import androidx.compose.material.icons.outlined.Bolt
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.Groups
-import androidx.compose.material.icons.outlined.LocalFireDepartment
-import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.Settings
+import com.asur.gymapp.ui.KzIcons
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -70,7 +59,7 @@ fun NotificationsScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", modifier = Modifier.size(22.dp))
+                Icon(KzIcons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", modifier = Modifier.size(22.dp))
             }
             Text("Notifications", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
             if (current is NotificationsUiState.Loaded && current.hasUnread) {
@@ -80,7 +69,7 @@ fun NotificationsScreen(
             }
             IconButton(onClick = { showSettings = true }) {
                 Icon(
-                    Icons.Outlined.Settings,
+                    KzIcons.Outlined.Settings,
                     contentDescription = "Notification settings",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(20.dp)
@@ -153,21 +142,21 @@ private fun EmptyNotificationsMessage(
     MessageState(
         title = title,
         body = body,
-        icon = Icons.Filled.Notifications,
+        icon = KzIcons.Filled.Notifications,
         actionLabel = actionLabel,
         onAction = onAction
     )
 }
 
 private fun iconImage(icon: InboxIcon): ImageVector = when (icon) {
-    InboxIcon.REMINDER -> Icons.Outlined.Notifications
-    InboxIcon.STREAK -> Icons.Outlined.LocalFireDepartment
-    InboxIcon.PR -> Icons.Outlined.Bolt
-    InboxIcon.RECAP -> Icons.Outlined.CalendarMonth
-    InboxIcon.GROUP -> Icons.Outlined.Groups
-    InboxIcon.RANK_UP -> Icons.Outlined.ArrowUpward
-    InboxIcon.RANK_DOWN -> Icons.Outlined.ArrowDownward
-    InboxIcon.FRIEND, InboxIcon.FRIEND_PR -> Icons.Outlined.Groups
+    InboxIcon.REMINDER -> KzIcons.Outlined.Notifications
+    InboxIcon.STREAK -> KzIcons.Outlined.LocalFireDepartment
+    InboxIcon.PR -> KzIcons.Outlined.Bolt
+    InboxIcon.RECAP -> KzIcons.Outlined.CalendarMonth
+    InboxIcon.GROUP -> KzIcons.Outlined.Groups
+    InboxIcon.RANK_UP -> KzIcons.Outlined.ArrowUpward
+    InboxIcon.RANK_DOWN -> KzIcons.Outlined.ArrowDownward
+    InboxIcon.FRIEND, InboxIcon.FRIEND_PR -> KzIcons.Outlined.Groups
 }
 
 @Composable
@@ -194,7 +183,7 @@ private fun InboxBadge(notification: NotificationRow, headline: String) {
                         .background(MaterialTheme.colorScheme.primary),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Filled.Bolt, contentDescription = null, tint = AppColors.OnAccent, modifier = Modifier.size(10.dp))
+                    Icon(KzIcons.Filled.Bolt, contentDescription = null, tint = AppColors.OnAccent, modifier = Modifier.size(10.dp))
                 }
             }
         }

@@ -14,9 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -52,7 +49,7 @@ fun UpdateBanner(
             modifier = Modifier.size(36.dp).clip(CircleShape).background(AppColors.AccentContainer),
             contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.Filled.SystemUpdate, contentDescription = null, tint = AppColors.OnAccentContainer, modifier = Modifier.size(20.dp))
+            Icon(KzIcons.Filled.SystemUpdate, contentDescription = null, tint = AppColors.OnAccentContainer, modifier = Modifier.size(20.dp))
         }
         Spacer(Modifier.width(Spacing.md))
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -73,7 +70,7 @@ fun UpdateBanner(
             modifier = Modifier.size(40.dp).clip(CircleShape).clickable(onClick = onDismiss),
             contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.Filled.Close, contentDescription = "Dismiss", tint = AppColors.TextTertiary, modifier = Modifier.size(18.dp))
+            Icon(KzIcons.Filled.Close, contentDescription = "Dismiss", tint = AppColors.TextTertiary, modifier = Modifier.size(18.dp))
         }
     }
 }

@@ -32,15 +32,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.EmojiEvents
-import androidx.compose.material.icons.filled.FitnessCenter
-import androidx.compose.material.icons.filled.Groups
-import androidx.compose.material.icons.filled.PersonAdd
-import androidx.compose.material.icons.filled.Restaurant
+import com.asur.gymapp.ui.KzIcons
+import com.asur.gymapp.ui.rememberCopyText
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
@@ -53,8 +46,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -65,7 +56,6 @@ import kotlinx.coroutines.launch
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
-import androidx.compose.material.icons.filled.Favorite
 
 private enum class GroupSheetStep { MENU, CREATE, JOIN, CREATED }
 
@@ -97,9 +87,16 @@ fun HomeFeedScreen(
     // Saveable, so rotating inside a post's detail keeps it open.
     var selectedWorkoutId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedDietLogId by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedCardioId by rememberSaveable { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(selectedWorkoutId, selectedDietLogId) {
-        onNestedChange(selectedWorkoutId != null || selectedDietLogId != null)
+    LaunchedEffect(selectedWorkoutId, selectedDietLogId, selectedCardioId) {
+        onNestedChange(selectedWorkoutId != null || selectedDietLogId != null || selectedCardioId != null)
+    }
+
+    fun closeDetails() {
+        selectedWorkoutId = null
+        selectedDietLogId = null
+        selectedCardioId = null
     }
 
     // Once per visit to the tab, not on every rotation.
@@ -117,19 +114,18 @@ fun HomeFeedScreen(
     LaunchedEffect(pendingTap) {
         val tap = pendingTap ?: return@LaunchedEffect
         when (tap.route) {
-            NotificationRoute.HOME -> {
-                selectedWorkoutId = null
-                selectedDietLogId = null
-            }
+            NotificationRoute.HOME -> closeDetails()
             NotificationRoute.LEADERBOARD -> {
-                selectedWorkoutId = null
-                selectedDietLogId = null
+                closeDetails()
                 viewModel.openLeaderboard(tap.referenceId.takeIf { tap.referenceType == "group" })
             }
-            NotificationRoute.FEED_DETAIL -> when (tap.referenceType) {
-                "workout" -> { selectedDietLogId = null; selectedWorkoutId = tap.referenceId }
-                "diet" -> { selectedWorkoutId = null; selectedDietLogId = tap.referenceId }
-                else -> { selectedWorkoutId = null; selectedDietLogId = null }
+            NotificationRoute.FEED_DETAIL -> {
+                closeDetails()
+                when (tap.referenceType) {
+                    "workout" -> selectedWorkoutId = tap.referenceId
+                    "diet" -> selectedDietLogId = tap.referenceId
+                    "cardio" -> selectedCardioId = tap.referenceId
+                }
             }
             else -> return@LaunchedEffect
         }
@@ -142,6 +138,10 @@ fun HomeFeedScreen(
     }
     selectedDietLogId?.let { id ->
         DietDetailScreen(dietLogId = id, onBack = { selectedDietLogId = null })
+        return
+    }
+    selectedCardioId?.let { id ->
+        CardioDetailScreen(sessionId = id, onBack = { selectedCardioId = null })
         return
     }
 
@@ -201,7 +201,7 @@ fun HomeFeedScreen(
                         MessageState(
                             title = "No groups yet",
                             body = "Create a group or join one with a code to see your crew's activity and leaderboard.",
-                            icon = Icons.Filled.Groups,
+                            icon = KzIcons.Filled.Groups,
                             actionLabel = "Create or join a group",
                             onAction = { showGroupSheet = true }
                         )
@@ -251,6 +251,7 @@ fun HomeFeedScreen(
                                         myUserId = myUserId,
                                         onOpenWorkout = { selectedWorkoutId = it },
                                         onOpenDiet = { selectedDietLogId = it },
+                                        onOpenCardio = { selectedCardioId = it },
                                         modifier = Modifier
                                             .padding(horizontal = Spacing.screen, vertical = 5.dp)
                                             .animateItem(
@@ -369,11 +370,11 @@ private fun GroupSheet(onDismiss: () -> Unit, onGroupReady: (GroupRow) -> Unit) 
                     )
                     Spacer(Modifier.height(18.dp))
 
-                    SheetActionRow(icon = Icons.Filled.Add, label = "Create a group") {
+                    SheetActionRow(icon = KzIcons.Filled.Add, label = "Create a group") {
                         error = null; step = GroupSheetStep.CREATE
                     }
                     Spacer(Modifier.height(10.dp))
-                    SheetActionRow(icon = Icons.Filled.Groups, label = "Join with a code") {
+                    SheetActionRow(icon = KzIcons.Filled.Groups, label = "Join with a code") {
                         error = null; step = GroupSheetStep.JOIN
                     }
                     Spacer(Modifier.height(16.dp))
@@ -415,7 +416,7 @@ private fun GroupSheet(onDismiss: () -> Unit, onGroupReady: (GroupRow) -> Unit) 
                 }
 
                 GroupSheetStep.CREATED -> {
-                    val clipboard = LocalClipboardManager.current
+                    val copyText = rememberCopyText()
                     var copied by remember { mutableStateOf(false) }
                     val group = createdGroup!!
 
@@ -435,7 +436,7 @@ private fun GroupSheet(onDismiss: () -> Unit, onGroupReady: (GroupRow) -> Unit) 
                             .clip(RoundedCornerShape(14.dp))
                             .background(if (copied) AppColors.AccentContainer else MaterialTheme.colorScheme.primary)
                             .clickable {
-                                clipboard.setText(AnnotatedString(group.invite_code))
+                                copyText(group.invite_code)
                                 copied = true
                             }
                             .padding(vertical = 14.dp),
@@ -443,7 +444,7 @@ private fun GroupSheet(onDismiss: () -> Unit, onGroupReady: (GroupRow) -> Unit) 
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            if (copied) Icons.Filled.Check else Icons.Filled.ContentCopy,
+                            if (copied) KzIcons.Filled.Check else KzIcons.Filled.ContentCopy,
                             contentDescription = null,
                             tint = if (copied) MaterialTheme.colorScheme.primary else AppColors.OnAccent,
                             modifier = Modifier.size(16.dp)

@@ -18,10 +18,7 @@ import com.asur.gymapp.workout.LogWorkoutScreen
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Person
+import com.asur.gymapp.ui.KzIcons
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -168,9 +165,9 @@ private fun FloatingNavBar(selected: Tab, onSelect: (Tab) -> Unit, modifier: Mod
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            NavItem(Icons.Filled.Home, "Home", selected == Tab.HOME) { onSelect(Tab.HOME) }
-            NavItem(Icons.Filled.Add, "Log", selected == Tab.LOG) { onSelect(Tab.LOG) }
-            NavItem(Icons.Filled.Person, "Profile", selected == Tab.PROFILE) { onSelect(Tab.PROFILE) }
+            NavItem(KzIcons.Filled.Home, "Home", selected == Tab.HOME) { onSelect(Tab.HOME) }
+            NavItem(KzIcons.Filled.Add, "Log", selected == Tab.LOG) { onSelect(Tab.LOG) }
+            NavItem(KzIcons.Filled.Person, "Profile", selected == Tab.PROFILE) { onSelect(Tab.PROFILE) }
         }
     }
 }

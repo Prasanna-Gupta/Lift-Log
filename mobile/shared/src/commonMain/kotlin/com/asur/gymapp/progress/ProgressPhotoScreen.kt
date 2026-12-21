@@ -14,9 +14,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Close
+import com.asur.gymapp.ui.KzIcons
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -30,11 +28,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.PhotoCamera
-import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
@@ -66,7 +59,7 @@ fun ProgressPhotosScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
-                    Icons.Filled.Close,
+                    KzIcons.Filled.Close,
                     contentDescription = "Close",
                     modifier = Modifier.size(22.dp).clickable { previewId = null }
                 )
@@ -86,7 +79,7 @@ fun ProgressPhotosScreen(
                     }
                 }
                 Icon(
-                    Icons.Outlined.Delete,
+                    KzIcons.Outlined.Delete,
                     contentDescription = "Delete photo",
                     tint = AppColors.Destructive,
                     modifier = Modifier.size(20.dp).clickable { confirmDelete = true }
@@ -138,7 +131,7 @@ fun ProgressPhotosScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
-                Icons.AutoMirrored.Filled.ArrowBack,
+                KzIcons.AutoMirrored.Filled.ArrowBack,
                 contentDescription = "Back",
                 modifier = Modifier.size(22.dp).clickable(onClick = onBack)
             )
@@ -164,7 +157,7 @@ fun ProgressPhotosScreen(
                         )
                     } else {
                         Icon(
-                            Icons.Filled.Add,
+                            KzIcons.Filled.Add,
                             contentDescription = "Add photo",
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(18.dp)
@@ -200,7 +193,7 @@ fun ProgressPhotosScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        Icons.Filled.PhotoCamera,
+                        KzIcons.Filled.PhotoCamera,
                         contentDescription = null,
                         tint = AppColors.TextTertiary,
                         modifier = Modifier.size(26.dp)
@@ -229,7 +222,7 @@ fun ProgressPhotosScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
-                        Icons.Filled.Add,
+                        KzIcons.Filled.Add,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(15.dp)
@@ -258,7 +251,7 @@ fun ProgressPhotosScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            Icons.Filled.Lock,
+                            KzIcons.Filled.Lock,
                             contentDescription = null,
                             tint = AppColors.TextTertiary,
                             modifier = Modifier.size(14.dp)

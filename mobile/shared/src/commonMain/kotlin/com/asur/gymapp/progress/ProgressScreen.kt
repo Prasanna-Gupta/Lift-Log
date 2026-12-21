@@ -18,11 +18,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.EmojiEvents
-import androidx.compose.material.icons.filled.FitnessCenter
+import com.asur.gymapp.ui.KzIcons
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -66,7 +62,7 @@ fun ProgressScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", modifier = Modifier.size(22.dp))
+                Icon(KzIcons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", modifier = Modifier.size(22.dp))
             }
             Text("Progress", style = MaterialTheme.typography.titleLarge)
         }
@@ -337,7 +333,7 @@ fun ProgressScreen(
                 item(key = "pr-empty", contentType = "state") {
                     ProgressCard {
                         Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(Icons.Filled.FitnessCenter, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+                            Icon(KzIcons.Filled.FitnessCenter, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
                             Spacer(Modifier.height(Spacing.sm))
                             Text("No records yet", style = MaterialTheme.typography.titleSmall)
                             Spacer(Modifier.height(Spacing.xs))
@@ -496,7 +492,7 @@ private fun CloseChip(onClick: () -> Unit) {
     ) {
         Text("close", style = MaterialTheme.typography.labelMedium, color = AppColors.TextTertiary)
         Spacer(Modifier.width(4.dp))
-        Icon(Icons.Filled.Close, contentDescription = "Close", tint = AppColors.TextTertiary, modifier = Modifier.size(14.dp))
+        Icon(KzIcons.Filled.Close, contentDescription = "Close", tint = AppColors.TextTertiary, modifier = Modifier.size(14.dp))
     }
 }
 
@@ -663,7 +659,7 @@ private fun PrRow(pr: ExercisePR, isNew: Boolean, fraction: Float) {
                 modifier = Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(AppColors.AccentContainer),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Filled.EmojiEvents, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                Icon(KzIcons.Filled.EmojiEvents, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
             }
             Spacer(Modifier.width(Spacing.md))
             Column(modifier = Modifier.weight(1f)) {

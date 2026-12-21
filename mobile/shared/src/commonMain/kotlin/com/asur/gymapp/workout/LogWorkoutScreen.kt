@@ -12,10 +12,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.material.icons.filled.MoreHoriz
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.FitnessCenter
-import androidx.compose.material.icons.filled.Check
+import com.asur.gymapp.ui.KzIcons
 import androidx.compose.foundation.ExperimentalFoundationApi
 import com.asur.gymapp.ui.Spacing
 import com.asur.gymapp.ui.SectionLabel
@@ -41,9 +38,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -69,18 +63,12 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
-import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.SearchOff
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -232,7 +220,7 @@ fun LogWorkoutScreen(
                             horizontalArrangement = Arrangement.Center,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Filled.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                            Icon(KzIcons.Filled.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                             Spacer(Modifier.width(Spacing.sm))
                             Text("Blank workout", style = MaterialTheme.typography.labelLarge)
                         }
@@ -260,14 +248,14 @@ fun LogWorkoutScreen(
                                             .padding(horizontal = 14.dp, vertical = Spacing.md),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        IconTile(Icons.Filled.FitnessCenter, size = 36.dp)
+                                        IconTile(KzIcons.Filled.FitnessCenter, size = 36.dp)
                                         Spacer(Modifier.width(Spacing.md))
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(template.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             Text(if (count == 1) "1 exercise" else "$count exercises", style = MaterialTheme.typography.bodySmall)
                                         }
                                         Icon(
-                                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                            KzIcons.AutoMirrored.Filled.KeyboardArrowRight,
                                             contentDescription = null,
                                             tint = AppColors.TextTertiary,
                                             modifier = Modifier.size(18.dp)
@@ -300,7 +288,7 @@ private fun TodayHeroCard(loggedToday: Boolean, exerciseCount: Int, lastWorkout:
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    if (loggedToday) Icons.Filled.Check else Icons.Filled.FitnessCenter,
+                    if (loggedToday) KzIcons.Filled.Check else KzIcons.Filled.FitnessCenter,
                     contentDescription = null,
                     tint = AppColors.OnAccent,
                     modifier = Modifier.size(20.dp)
@@ -368,7 +356,7 @@ private fun OverflowMenu(actionLabel: String, onAction: () -> Unit, contentDescr
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }, modifier = Modifier.offset(x = 12.dp, y = (-10).dp)) {
-            Icon(Icons.Filled.MoreHoriz, contentDescription = contentDescription, tint = AppColors.TextTertiary)
+            Icon(KzIcons.Filled.MoreHoriz, contentDescription = contentDescription, tint = AppColors.TextTertiary)
         }
         DropdownMenu(
             expanded = open,
@@ -403,7 +391,7 @@ private fun DayCard(
 
     KzCard(onClick = onOpen, contentPadding = 14.dp) {
         Row(verticalAlignment = Alignment.Top) {
-            IconTile(Icons.Filled.FitnessCenter)
+            IconTile(KzIcons.Filled.FitnessCenter)
             Spacer(Modifier.width(Spacing.md))
             Column(modifier = Modifier.weight(1f)) {
                 Text(draft.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -468,7 +456,7 @@ private fun WorkoutBuilderScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                Icon(KzIcons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
             }
             Column(modifier = Modifier.weight(1f)) {
                 BasicTextField(
@@ -506,7 +494,7 @@ private fun WorkoutBuilderScreen(
                 MessageState(
                     title = "No exercises yet",
                     body = "Add your first exercise to start logging sets.",
-                    icon = Icons.Filled.FitnessCenter
+                    icon = KzIcons.Filled.FitnessCenter
                 )
             }
         } else {
@@ -546,7 +534,7 @@ private fun WorkoutBuilderScreen(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(KzIcons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text("Exercise", style = MaterialTheme.typography.labelLarge)
             }
@@ -653,7 +641,7 @@ private fun ExerciseTableCard(block: ExerciseBlock, onChanged: (ExerciseBlock) -
                     },
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Filled.Close, contentDescription = "Remove set ${index + 1}", tint = AppColors.TextTertiary, modifier = Modifier.size(16.dp))
+                    Icon(KzIcons.Filled.Close, contentDescription = "Remove set ${index + 1}", tint = AppColors.TextTertiary, modifier = Modifier.size(16.dp))
                 }
             }
         }
@@ -664,7 +652,7 @@ private fun ExerciseTableCard(block: ExerciseBlock, onChanged: (ExerciseBlock) -
             contentPadding = PaddingValues(horizontal = Spacing.sm),
             modifier = Modifier.offset(x = (-8).dp)
         ) {
-            Icon(Icons.Filled.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+            Icon(KzIcons.Filled.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(Spacing.xs))
             Text("Add set", style = MaterialTheme.typography.labelLarge.copy(fontSize = MaterialTheme.typography.bodyMedium.fontSize), color = MaterialTheme.colorScheme.primary)
         }
@@ -752,7 +740,7 @@ private fun ExercisePickerScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                Icon(KzIcons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
             }
             Text("Add exercise", style = MaterialTheme.typography.titleLarge)
         }
@@ -767,7 +755,7 @@ private fun ExercisePickerScreen(
                 .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(Icons.Filled.Search, contentDescription = null, tint = AppColors.TextTertiary, modifier = Modifier.size(18.dp))
+            Icon(KzIcons.Filled.Search, contentDescription = null, tint = AppColors.TextTertiary, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(10.dp))
             Box(modifier = Modifier.weight(1f)) {
                 if (query.isEmpty()) {
@@ -784,7 +772,7 @@ private fun ExercisePickerScreen(
             }
             if (query.isNotEmpty()) {
                 IconButton(onClick = { query = "" }, modifier = Modifier.offset(x = 10.dp)) {
-                    Icon(Icons.Filled.Close, contentDescription = "Clear search", tint = AppColors.TextTertiary, modifier = Modifier.size(16.dp))
+                    Icon(KzIcons.Filled.Close, contentDescription = "Clear search", tint = AppColors.TextTertiary, modifier = Modifier.size(16.dp))
                 }
             }
         }
@@ -811,7 +799,7 @@ private fun ExercisePickerScreen(
             MessageState(
                 title = "No matches",
                 body = "Try a different search or clear a filter.",
-                icon = Icons.Filled.SearchOff
+                icon = KzIcons.Filled.SearchOff
             )
         } else {
             LazyColumn(
@@ -918,7 +906,7 @@ private fun PickerRow(
                         .padding(horizontal = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
+                    Icon(KzIcons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(4.dp))
                     Text("Added", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                 }
@@ -927,7 +915,7 @@ private fun PickerRow(
                     modifier = Modifier.size(32.dp).clip(CircleShape).border(1.dp, MaterialTheme.colorScheme.outline, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Filled.Add, contentDescription = "Add ${exercise.name}", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                    Icon(KzIcons.Filled.Add, contentDescription = "Add ${exercise.name}", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                 }
             }
         }
@@ -958,10 +946,10 @@ private fun PickerFilterChip(placeholder: String, value: String?, onOpen: () -> 
                 modifier = Modifier.size(28.dp).clip(CircleShape).clickable(onClick = onClear),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Filled.Close, contentDescription = "Clear $placeholder filter", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
+                Icon(KzIcons.Filled.Close, contentDescription = "Clear $placeholder filter", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
             }
         } else {
-            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+            Icon(KzIcons.Filled.KeyboardArrowDown, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
         }
     }
 }

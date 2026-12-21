@@ -37,13 +37,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ShowChart
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.LocalFireDepartment
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.PhotoCamera
+import com.asur.gymapp.ui.KzIcons
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -193,9 +187,9 @@ fun ProfileScreen(
                 )
                 Spacer(Modifier.height(Spacing.md))
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    ShortcutTile(Icons.AutoMirrored.Filled.ShowChart, "Progress", modifier = Modifier.weight(1f)) { showProgress = true }
-                    ShortcutTile(Icons.Filled.PhotoCamera, "Photos", modifier = Modifier.weight(1f)) { showPhotos = true }
-                    ShortcutTile(Icons.Filled.Notifications, "Alerts", badgeCount = unreadCount, modifier = Modifier.weight(1f)) { showNotifications = true }
+                    ShortcutTile(KzIcons.AutoMirrored.Filled.ShowChart, "Progress", modifier = Modifier.weight(1f)) { showProgress = true }
+                    ShortcutTile(KzIcons.Filled.PhotoCamera, "Photos", modifier = Modifier.weight(1f)) { showPhotos = true }
+                    ShortcutTile(KzIcons.Filled.Notifications, "Alerts", badgeCount = unreadCount, modifier = Modifier.weight(1f)) { showNotifications = true }
                 }
 
                 Spacer(Modifier.height(Spacing.xl))
@@ -349,7 +343,7 @@ private fun ProfileHeader(name: String?, avatarUrl: String?, memberSince: String
                 .padding(horizontal = Spacing.md),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(Icons.Filled.Edit, contentDescription = null, tint = AppColors.OnAccentContainer, modifier = Modifier.size(14.dp))
+            Icon(KzIcons.Filled.Edit, contentDescription = null, tint = AppColors.OnAccentContainer, modifier = Modifier.size(14.dp))
             Spacer(Modifier.width(6.dp))
             Text("Edit", style = MaterialTheme.typography.labelLarge, color = AppColors.OnAccentContainer)
         }
@@ -383,7 +377,7 @@ private fun StreakCard(
                 modifier = Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Filled.LocalFireDepartment, contentDescription = null, tint = AppColors.OnAccent, modifier = Modifier.size(22.dp))
+                Icon(KzIcons.Filled.LocalFireDepartment, contentDescription = null, tint = AppColors.OnAccent, modifier = Modifier.size(22.dp))
             }
             Spacer(Modifier.width(Spacing.md))
             Column(modifier = Modifier.weight(1f)) {
@@ -617,7 +611,7 @@ fun EditProfileScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = { attemptBack() }) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", modifier = Modifier.size(22.dp))
+                Icon(KzIcons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", modifier = Modifier.size(22.dp))
             }
             Text("Edit profile", style = MaterialTheme.typography.titleLarge)
         }

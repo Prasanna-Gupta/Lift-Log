@@ -44,3 +44,25 @@ suspend fun fetchDietLogDetail(dietLogId: String): Pair<DietLogRow, UserProfileR
         .decodeSingleOrNull<UserProfileRow>()
     return log to owner
 }
+
+suspend fun fetchCardioSession(sessionId: String): CardioSessionRow? =
+    supabase.postgrest.from("cardio_sessions")
+        .select { filter { eq("id", sessionId) } }
+        .decodeSingleOrNull<CardioSessionRow>()
+
+suspend fun fetchUserProfile(userId: String): UserProfileRow? =
+    supabase.postgrest.from("users")
+        .select { filter { eq("id", userId) } }
+        .decodeSingleOrNull<UserProfileRow>()
+
+/** The user's sessions dated [from] to [to], both inclusive (ISO dates). Row-level security hides a friend's when their Cardio switch is off. */
+suspend fun fetchCardioSessionsBetween(userId: String, from: String, to: String): List<CardioSessionRow> =
+    supabase.postgrest.from("cardio_sessions")
+        .select {
+            filter {
+                eq("user_id", userId)
+                gte("date", from)
+                lte("date", to)
+            }
+        }
+        .decodeList<CardioSessionRow>()
