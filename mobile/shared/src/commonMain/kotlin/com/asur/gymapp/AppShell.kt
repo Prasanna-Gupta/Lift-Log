@@ -1,6 +1,11 @@
 package com.asur.gymapp
 
 import com.asur.gymapp.ui.BottomFadeOverlay
+import com.asur.gymapp.core.AppUpdateViewModel
+import com.asur.gymapp.ui.UpdateBanner
+import com.asur.gymapp.ui.Spacing
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.asur.gymapp.diet.DietLogScreen
 import com.asur.gymapp.feed.HomeFeedScreen
 import com.asur.gymapp.notifications.NotificationRoute
@@ -78,6 +83,11 @@ fun AppShell() {
         }
     }
 
+    // A newer APK on GitHub Releases, offered above the nav bar.
+    val updateViewModel: AppUpdateViewModel = viewModel { AppUpdateViewModel() }
+    val availableUpdate by updateViewModel.available.collectAsState()
+    val uriHandler = LocalUriHandler.current
+
     val navVisible = when (currentTab) {
         Tab.HOME -> !homeNested
         Tab.LOG -> !logNested
@@ -127,6 +137,18 @@ fun AppShell() {
                     .navigationBarsPadding()
                     .padding(bottom = 16.dp)
             )
+            availableUpdate?.let { release ->
+                UpdateBanner(
+                    release = release,
+                    onDownload = { runCatching { uriHandler.openUri(release.downloadUrl) } },
+                    onDismiss = updateViewModel::dismiss,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        // Nav bar: 16dp margin + 64dp tall, then a gap.
+                        .padding(start = Spacing.lg, end = Spacing.lg, bottom = 16.dp + 64.dp + Spacing.md)
+                )
+            }
         }
     }
 }
