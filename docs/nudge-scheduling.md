@@ -129,7 +129,7 @@ real signal.
 
 ## Trade-offs of the hourly schedule
 
-A user whose `nudge_cutoff_time` is 21:30 is nudged at 22:00. `0,30 * * * *`
+A user whose `notification_prefs.workout_reminder_time` is 21:30 is nudged at 22:00. `0,30 * * * *`
 halves that lag at roughly double the instance-hours. Nothing in the checks is
 time-critical — the friend-activity check already ignores anything older than
 six hours.
