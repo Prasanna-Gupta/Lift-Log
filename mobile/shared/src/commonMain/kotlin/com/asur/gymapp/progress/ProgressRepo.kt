@@ -44,7 +44,28 @@ data class ProgressSummary(
     val weightHistory: List<Pair<LocalDate, Double>>,
     /** The log date the summary was computed for, so the screen's charts agree with it. */
     val today: LocalDate,
+    /** Workouts with at least one set, up to [today], oldest first: what a tapped bar opens. */
+    val loggedWorkouts: List<LoggedWorkout> = emptyList(),
 )
+
+/** One exercise inside a workout (or merged across several): its sets, volume and heaviest set. */
+data class ExerciseVolume(
+    val name: String,
+    val sets: Int,
+    val volume: Double,
+    val bestWeight: Double,
+)
+
+/** A logged workout with its exercises in the order they were first done. */
+data class LoggedWorkout(
+    val id: String,
+    val date: LocalDate,
+    val title: String?,
+    val exercises: List<ExerciseVolume>,
+) {
+    val sets: Int get() = exercises.sumOf { it.sets }
+    val volume: Double get() = exercises.sumOf { it.volume }
+}
 
 private val emptySummary = ProgressSummary(
     prs = emptyList(),
@@ -170,6 +191,8 @@ fun summarizeProgress(
         if (d >= monthStart && d <= today) volumeThisMonth += v
         if (d >= chartStart && d <= today) dailyVolume[d] = (dailyVolume[d] ?: 0.0) + v
 
+        // Future-dated sets stay out of the bars, as they do from the totals.
+        if (d > today) continue
         if (d >= monthStart) {
             val wk = startOfWeek(d)
             weekBuckets[wk] = (weekBuckets[wk] ?: 0.0) + v
@@ -195,6 +218,8 @@ fun summarizeProgress(
         }
     }.takeLast(12)
 
+    val loggedWorkouts = buildLoggedWorkouts(workouts, sets, workoutDateById, today)
+
     // Empty day-cards (workouts rows with no sets) must not count as workouts.
     val workoutIdsWithSets = sets.map { it.workout_id }.toSet()
     val loggedDates = workoutDateById.filterKeys { it in workoutIdsWithSets }.values
@@ -214,7 +239,38 @@ fun summarizeProgress(
         prsSetThisWeek = prs.count { isNewThisWeek(it, today) },
         weightHistory = weightHistory,
         today = today,
+        loggedWorkouts = loggedWorkouts,
     )
+}
+
+/**
+ * Each workout that has sets and isn't dated after [today], with its sets
+ * grouped by exercise. Volume is weight × reps, as everywhere on this screen;
+ * a set counts when it has reps, so bodyweight sets count as sets too.
+ */
+private fun buildLoggedWorkouts(
+    workouts: List<WorkoutRow>,
+    sets: List<SetWithExercise>,
+    workoutDateById: Map<String, LocalDate>,
+    today: LocalDate,
+): List<LoggedWorkout> {
+    val setsByWorkout = sets.filter { rp(it) > 0 }.groupBy { it.workout_id }
+    return workouts.mapNotNull { w ->
+        val date = workoutDateById[w.id]?.takeIf { it <= today } ?: return@mapNotNull null
+        val workoutSets = setsByWorkout[w.id].orEmpty()
+        if (workoutSets.isEmpty()) return@mapNotNull null
+        val exercises = workoutSets
+            .groupBy { it.exercise_id }
+            .map { (_, exerciseSets) ->
+                ExerciseVolume(
+                    name = exerciseSets.firstNotNullOfOrNull { it.exercises?.name } ?: "Exercise",
+                    sets = exerciseSets.size,
+                    volume = exerciseSets.sumOf { wt(it) * rp(it) },
+                    bestWeight = exerciseSets.maxOf { wt(it) },
+                )
+            }
+        LoggedWorkout(id = w.id, date = date, title = w.title?.takeIf { it.isNotBlank() }, exercises = exercises)
+    }.sortedBy { it.date }
 }
 
 suspend fun fetchWeightHistory(): List<Pair<LocalDate, Double>> {
