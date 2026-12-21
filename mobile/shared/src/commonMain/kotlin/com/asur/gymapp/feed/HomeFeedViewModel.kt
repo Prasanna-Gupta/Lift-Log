@@ -9,6 +9,8 @@ import androidx.lifecycle.viewModelScope
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Order
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
+import com.asur.gymapp.profile.HealthSyncSignal
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -83,6 +85,7 @@ class HomeFeedViewModel(
     private val removeGroup: suspend (GroupRow, Boolean) -> Unit = { group, isCreator ->
         if (isCreator) deleteGroup(group.id) else leaveGroup(group.id)
     },
+    private val healthSynced: Flow<Unit> = HealthSyncSignal.synced,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HomeFeedUiState())
@@ -90,6 +93,17 @@ class HomeFeedViewModel(
 
     private var groupsJob: Job? = null
     private var contentJob: Job? = null
+
+    init {
+        // Steps and band workouts land in the feed when a Health Connect sync
+        // finishes, often just after the feed loaded: refresh it quietly.
+        viewModelScope.launch {
+            healthSynced.collect {
+                val state = _uiState.value
+                if (state.tab == HomeTab.FEED && state.feed != null) loadContent(refresh = true)
+            }
+        }
+    }
 
     /** Called once per visit to the tab. */
     fun onShown() {

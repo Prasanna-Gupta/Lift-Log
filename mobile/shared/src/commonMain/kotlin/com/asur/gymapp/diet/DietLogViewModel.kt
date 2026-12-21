@@ -3,12 +3,14 @@ package com.asur.gymapp.diet
 import com.asur.gymapp.core.DietLogRow
 import com.asur.gymapp.core.UserProfileRow
 import com.asur.gymapp.core.logDateForNow
+import com.asur.gymapp.profile.HealthSyncSignal
 import com.asur.gymapp.profile.fetchLatestWeightKg
 import com.asur.gymapp.profile.fetchUserProfile
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -65,6 +67,7 @@ class DietLogViewModel(
     private val fetchBurned: suspend (String) -> Int = { fetchCaloriesBurned(it) },
     private val fetchProfile: suspend () -> UserProfileRow? = { fetchUserProfile() },
     private val fetchWeightKg: suspend () -> Double? = { fetchLatestWeightKg() },
+    private val healthSynced: Flow<Unit> = HealthSyncSignal.synced,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(DietLogUiState(date = today()))
@@ -75,6 +78,21 @@ class DietLogViewModel(
     init {
         loadDay()
         loadTargets()
+        // A Health Connect sync that finishes after the day loaded brings new
+        // burned calories: refresh just the badge.
+        viewModelScope.launch { healthSynced.collect { refreshBurned() } }
+    }
+
+    private suspend fun refreshBurned() {
+        val date = _uiState.value.date
+        val burned = try {
+            fetchBurned(date)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return
+        }
+        _uiState.update { if (it.date == date) it.copy(caloriesBurned = burned) else it }
     }
 
     /** Called when the screen comes back to the foreground. */

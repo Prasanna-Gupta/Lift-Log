@@ -187,8 +187,9 @@ fun DietLogScreen(
 private fun DietHeroCard(totals: DietTotals, targets: DietTargets?, caloriesBurned: Int) {
     val shape = RoundedCornerShape(20.dp)
     val t: NutritionTargets? = (targets as? DietTargets.Ready)?.targets
-    // Training adds to the day's budget, as the old card did.
-    val calorieTarget = t?.let { it.targetCalories + caloriesBurned }
+    // Burned calories are shown, not added to the budget: the target already
+    // allows for the activity level chosen in onboarding.
+    val calorieTarget = t?.targetCalories
 
     Column(
         modifier = Modifier.fillMaxWidth()
@@ -215,7 +216,7 @@ private fun DietHeroCard(totals: DietTotals, targets: DietTargets?, caloriesBurn
                 if (caloriesBurned > 0) {
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        "+$caloriesBurned kcal from training",
+                        "Burned $caloriesBurned kcal",
                         style = MaterialTheme.typography.labelMedium,
                         color = AppColors.OnAccentContainer,
                         modifier = Modifier

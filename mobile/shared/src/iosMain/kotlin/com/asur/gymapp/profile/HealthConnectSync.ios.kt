@@ -1,8 +1,8 @@
 package com.asur.gymapp.profile
 
-actual suspend fun syncHealthConnectData() {
-    // Health Connect is Android-only — no-op on iOS.
-}
+actual suspend fun syncHealthConnectData(): HealthSyncResult =
+    // Health Connect is Android-only.
+    HealthSyncResult(error = "Health Connect isn't available on iOS")
 
 actual suspend fun isHealthConnectAvailable(): Boolean = false
 

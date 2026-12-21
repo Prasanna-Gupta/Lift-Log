@@ -255,7 +255,7 @@ fun ProfileScreen(
                     )
                     RowDivider()
                     PrivacyToggleRow(
-                        title = "Cardio",
+                        title = "Cardio and steps",
                         subtitle = "Show in the group feed",
                         checked = PrivacySetting.CARDIO.isOn(p),
                         onCheckedChange = { viewModel.onPrivacyChanged(PrivacySetting.CARDIO, it) }

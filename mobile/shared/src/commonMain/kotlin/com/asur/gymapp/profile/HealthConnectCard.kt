@@ -109,8 +109,7 @@ fun HealthConnectCard() {
                                 syncing = true
                                 syncMessage = "Syncing..."
                                 try {
-                                    syncHealthConnectData()
-                                    syncMessage = "Synced just now"
+                                    syncMessage = syncHealthConnectData().summary()
                                 } catch (e: Exception) {
                                     syncMessage = "Sync failed"
                                 } finally {
@@ -133,8 +132,7 @@ fun HealthConnectCard() {
                                         syncing = true
                                         syncMessage = "Syncing..."
                                         try {
-                                            syncHealthConnectData()
-                                            syncMessage = "Synced just now"
+                                            syncMessage = syncHealthConnectData().summary()
                                         } catch (e: Exception) {
                                             syncMessage = "Sync failed"
                                         } finally {

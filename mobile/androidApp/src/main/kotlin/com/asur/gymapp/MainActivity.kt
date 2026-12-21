@@ -4,6 +4,7 @@ import com.asur.gymapp.core.appContext
 import com.asur.gymapp.core.supabase
 import com.asur.gymapp.notifications.KineZenNotifications
 import com.asur.gymapp.profile.HEALTH_PERMISSIONS
+import com.asur.gymapp.profile.HEALTH_REQUEST_PERMISSIONS
 import com.asur.gymapp.profile.launchHealthConnectPermissionRequest
 import com.asur.gymapp.profile.pendingHealthConnectPermissionResult
 import com.asur.gymapp.profile.scheduleHealthConnectBackgroundSync
@@ -53,8 +54,8 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) KineZenNotifications.handleIntent(intent)
 
         launchHealthConnectPermissionRequest = {
-            Log.d("HealthConnect", "Launching request for: $HEALTH_PERMISSIONS")
-            healthConnectPermissionLauncher.launch(HEALTH_PERMISSIONS)
+            Log.d("HealthConnect", "Launching request for: $HEALTH_REQUEST_PERMISSIONS")
+            healthConnectPermissionLauncher.launch(HEALTH_REQUEST_PERMISSIONS)
         }
 
         // Force-persist the session on every state change, including silent

@@ -7,6 +7,7 @@ import kotlin.coroutines.cancellation.CancellationException
 import android.util.Log
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.permission.HealthPermission
+import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
 import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.TotalCaloriesBurnedRecord
@@ -23,6 +24,7 @@ import kotlinx.coroutines.CompletableDeferred
 import android.content.Intent
 import android.net.Uri
 import android.content.Context
+import android.os.Build
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
@@ -57,11 +59,24 @@ actual suspend fun requestHealthConnectPermissions(): Boolean {
     return deferred.await()
 }
 
+/** Needed for the sync to work at all; "Connected" means all of these are granted. */
 val HEALTH_PERMISSIONS = setOf(
     HealthPermission.getReadPermission(ExerciseSessionRecord::class),
     HealthPermission.getReadPermission(StepsRecord::class),
     HealthPermission.getReadPermission(TotalCaloriesBurnedRecord::class),
+    HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class),
 )
+
+/**
+ * Lets the 15-minute WorkManager sync read while the app is closed. Without it
+ * Health Connect refuses every background read. Only Android 14+ (Health
+ * Connect built into the system) has it, so older phones are never asked.
+ */
+private const val BACKGROUND_READ_PERMISSION = "android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND"
+
+/** What the Connect button asks for: the required set, plus background reads where they exist. */
+val HEALTH_REQUEST_PERMISSIONS: Set<String>
+    get() = if (Build.VERSION.SDK_INT >= 34) HEALTH_PERMISSIONS + BACKGROUND_READ_PERMISSION else HEALTH_PERMISSIONS
 
 @Serializable
 private data class CardioSessionInsert(
@@ -80,7 +95,8 @@ private data class CardioSessionInsert(
 private data class DailyStepsInsert(
     val user_id: String,
     val date: String,
-    val steps: Int
+    val steps: Int,
+    val active_calories: Int? = null,
 )
 
 actual suspend fun isHealthConnectAvailable(): Boolean {
@@ -101,15 +117,16 @@ actual suspend fun hasHealthConnectPermissions(): Boolean {
     return granted.containsAll(HEALTH_PERMISSIONS)
 }
 
-actual suspend fun syncHealthConnectData() {
+actual suspend fun syncHealthConnectData(): HealthSyncResult {
     if (!hasHealthConnectPermissions()) {
         Log.d("HealthConnect", "Permissions not granted, skipping sync")
-        return
+        return HealthSyncResult(error = "Health Connect permissions are off. Tap Connect again.")
     }
-    val userId = supabase.auth.currentUserOrNull()?.id ?: return
+    val userId = supabase.auth.currentUserOrNull()?.id
+        ?: return HealthSyncResult(error = "Not signed in")
     val client = HealthConnectClient.getOrCreate(appContext)
 
-    try {
+    return try {
         val zone = ZoneId.systemDefault()
         val now = Instant.now()
         val startOfToday = now.atZone(zone).toLocalDate().atStartOfDay(zone).toInstant()
@@ -118,7 +135,10 @@ actual suspend fun syncHealthConnectData() {
         val sessions = client.readRecords(
             ReadRecordsRequest(ExerciseSessionRecord::class, timeRangeFilter = rangeFilter)
         ).records
+        Log.d("HealthConnect", "Read ${sessions.size} exercise sessions: ${sessions.map { "${it.exerciseType}@${it.metadata.dataOrigin.packageName}" }}")
 
+        var saved = 0
+        var failed = 0
         for (session in sessions) {
             val caloriesResult = try {
                 client.aggregate(
@@ -127,6 +147,8 @@ actual suspend fun syncHealthConnectData() {
                         timeRangeFilter = TimeRangeFilter.between(session.startTime, session.endTime)
                     )
                 )
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 null
             }
@@ -146,44 +168,76 @@ actual suspend fun syncHealthConnectData() {
                         date = sessionDate
                     )
                 ) { onConflict = "user_id, external_id" }
+                saved++
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 // One failing session must not skip the other sessions or the steps sync below.
+                failed++
                 Log.e("HealthConnect", "Session ${session.metadata.id} failed to sync: ${e.message}")
             }
         }
 
-        val stepsAggregate = try {
+        val today = TimeRangeFilter.between(startOfToday, now)
+        val todaySteps = client.aggregate(
+            AggregateRequest(metrics = setOf(StepsRecord.COUNT_TOTAL), timeRangeFilter = today)
+        ).get(StepsRecord.COUNT_TOTAL)?.toInt() ?: 0
+        // Movement calories only. Many bands write just the total (which
+        // includes resting energy), so this can be missing.
+        val activeCalories = try {
             client.aggregate(
-                AggregateRequest(
-                    metrics = setOf(StepsRecord.COUNT_TOTAL),
-                    timeRangeFilter = TimeRangeFilter.between(startOfToday, now)
-                )
-            )
+                AggregateRequest(metrics = setOf(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL), timeRangeFilter = today)
+            ).get(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL)?.inKilocalories?.toInt()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            Log.e("HealthConnect", "Steps aggregate failed: ${e.message}")
+            Log.e("HealthConnect", "Active calories aggregate failed: ${e.message}")
             null
         }
-        val todaySteps = (stepsAggregate?.get(StepsRecord.COUNT_TOTAL) ?: 0L).toInt()
-        val today = now.atZone(zone).toLocalDate().toString()
+        val todayDate = now.atZone(zone).toLocalDate().toString()
 
-        if (todaySteps > 0) {
+        if (todaySteps > 0 || (activeCalories ?: 0) > 0) {
             supabase.postgrest.from("daily_steps").upsert(
-                DailyStepsInsert(user_id = userId, date = today, steps = todaySteps)
+                DailyStepsInsert(user_id = userId, date = todayDate, steps = todaySteps, active_calories = activeCalories)
             ) { onConflict = "user_id, date" }
         }
-        Log.d("HealthConnect", "Synced $todaySteps steps for $today")
-
+        Log.d("HealthConnect", "Synced $todaySteps steps, $activeCalories active kcal, $saved sessions ($failed failed) for $todayDate")
+        if (saved > 0 || todaySteps > 0 || (activeCalories ?: 0) > 0) HealthSyncSignal.notifySynced()
+        HealthSyncResult(
+            steps = todaySteps,
+            activeCalories = activeCalories,
+            sessionsSaved = saved,
+            sessionsFailed = failed,
+        )
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: SecurityException) {
+        // Health Connect refuses reads from the background without the
+        // background permission, and after permissions are revoked.
+        Log.e("HealthConnect", "Sync refused: ${e.message}")
+        HealthSyncResult(error = "Health Connect refused access. Check its permissions for KineZen.")
     } catch (e: Exception) {
         Log.e("HealthConnect", "Sync failed: ${e.message}", e)
+        HealthSyncResult(error = e.message ?: "Unknown error")
     }
 }
 
 private fun exerciseTypeName(type: Int): String = when (type) {
     ExerciseSessionRecord.EXERCISE_TYPE_RUNNING -> "Running"
+    ExerciseSessionRecord.EXERCISE_TYPE_RUNNING_TREADMILL -> "Treadmill"
     ExerciseSessionRecord.EXERCISE_TYPE_WALKING -> "Walking"
+    ExerciseSessionRecord.EXERCISE_TYPE_HIKING -> "Hiking"
     ExerciseSessionRecord.EXERCISE_TYPE_BIKING -> "Cycling"
+    ExerciseSessionRecord.EXERCISE_TYPE_BIKING_STATIONARY -> "Indoor cycling"
+    ExerciseSessionRecord.EXERCISE_TYPE_ELLIPTICAL -> "Elliptical"
+    ExerciseSessionRecord.EXERCISE_TYPE_ROWING,
+    ExerciseSessionRecord.EXERCISE_TYPE_ROWING_MACHINE -> "Rowing"
+    ExerciseSessionRecord.EXERCISE_TYPE_STAIR_CLIMBING,
+    ExerciseSessionRecord.EXERCISE_TYPE_STAIR_CLIMBING_MACHINE -> "Stair climbing"
+    ExerciseSessionRecord.EXERCISE_TYPE_HIGH_INTENSITY_INTERVAL_TRAINING -> "HIIT"
+    ExerciseSessionRecord.EXERCISE_TYPE_YOGA -> "Yoga"
+    ExerciseSessionRecord.EXERCISE_TYPE_STRENGTH_TRAINING,
+    ExerciseSessionRecord.EXERCISE_TYPE_WEIGHTLIFTING -> "Strength training"
     ExerciseSessionRecord.EXERCISE_TYPE_SWIMMING_POOL,
     ExerciseSessionRecord.EXERCISE_TYPE_SWIMMING_OPEN_WATER -> "Swimming"
     else -> "Cardio"
@@ -194,13 +248,11 @@ class HealthConnectSyncWorker(
     params: WorkerParameters
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
-        return try {
-            syncHealthConnectData()
-            Result.success()
-        } catch (e: Exception) {
-            Log.e("HealthConnect", "Background sync failed: ${e.message}")
-            Result.retry()
-        }
+        val result = syncHealthConnectData()
+        // A refusal (no background permission) won't fix itself by retrying;
+        // the next 15-minute run tries again anyway.
+        result.error?.let { Log.d("HealthConnect", "Background sync: $it") }
+        return Result.success()
     }
 }
 
