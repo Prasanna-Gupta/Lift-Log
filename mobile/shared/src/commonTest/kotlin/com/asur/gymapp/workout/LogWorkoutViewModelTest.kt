@@ -7,6 +7,7 @@ import com.asur.gymapp.core.WorkoutTemplateRow
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
+import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -25,6 +26,7 @@ class LogWorkoutViewModelTest : MainDispatcherTest() {
 
     private inner class Fake {
         var date = "2026-12-20"
+        var userId = "u1"
         var persisted: List<PersistedDraft> = emptyList()
         val saves = mutableListOf<SaveCall>()
         var saveError: Exception? = null
@@ -41,7 +43,9 @@ class LogWorkoutViewModelTest : MainDispatcherTest() {
         ) = LogWorkoutViewModel(
             today = { date },
             loadDrafts = { persisted },
-            storeDrafts = { persisted = it },
+            // Through JSON, as on the phone.
+            storeDrafts = { persisted = Json.decodeFromString(Json.encodeToString(it)) },
+            currentUserId = { userId },
             fetchExercises = { if (failExercises) throw IllegalStateException("offline") else listOf(bench, squat) },
             fetchSummary = {
                 if (failSummary) throw IllegalStateException("offline")
@@ -239,6 +243,76 @@ class LogWorkoutViewModelTest : MainDispatcherTest() {
         advanceUntilIdle()
         assertEquals(SaveCall("Sunday", "2026-12-21", null, 1), fake.saves.last())
         assertEquals("2026-12-21", vm.uiState.value.today)
+    }
+
+    @Test
+    fun renamingAfterReopeningTheAppUpdatesTheSameWorkout() = runVmTest {
+        val fake = Fake()
+        val first = fake.vm()
+        val id = first.fillFirstDraft()
+        first.onSave(id)
+        advanceUntilIdle()
+
+        val reopened = fake.vm()
+        assertTrue(reopened.uiState.value.isSaved(reopened.uiState.value.draft(id)!!))
+        reopened.updateDraft(id) { it.copy(title = "Chest day") }
+        reopened.onSave(id)
+        advanceUntilIdle()
+        assertEquals(SaveCall("Chest day", "2026-12-20", "w1", 1), fake.saves.last())
+
+        // The edit and the second save were stored too.
+        val again = fake.vm()
+        assertTrue(again.uiState.value.isSaved(again.uiState.value.draft(id)!!))
+        assertEquals("w1", again.uiState.value.savedWorkouts[id]?.workoutId)
+    }
+
+    @Test
+    fun reopeningTheNextDayStartsANewWorkout() = runVmTest {
+        val fake = Fake()
+        val first = fake.vm()
+        val id = first.fillFirstDraft()
+        first.onSave(id)
+        advanceUntilIdle()
+
+        fake.date = "2026-12-21"
+        val reopened = fake.vm()
+        assertTrue(reopened.uiState.value.savedWorkouts.isEmpty())
+        reopened.updateDraft(id) { d ->
+            d.copy(title = "Chest day", blocks = d.blocks.map { it.copy(sets = mutableListOf(SetEntry("62.5", "8"))) })
+        }
+        reopened.onSave(id)
+        advanceUntilIdle()
+        assertEquals(SaveCall("Chest day", "2026-12-21", null, 1), fake.saves.last())
+    }
+
+    @Test
+    fun aDraftSavedWithoutEditsTodayReopensWithItsNumbers() = runVmTest {
+        val fake = Fake()
+        val vm = fake.vm()
+        val id = vm.fillFirstDraft()
+        fake.date = "2026-12-21"
+        vm.onSave(id)
+        advanceUntilIdle()
+
+        val reopened = fake.vm()
+        assertEquals(SetEntry("60", "8"), reopened.uiState.value.draft(id)!!.blocks.single().sets.single())
+        assertEquals("w1", reopened.uiState.value.savedWorkouts[id]?.workoutId)
+    }
+
+    @Test
+    fun anotherAccountOnThePhoneDoesNotSeeTheDraftAsSaved() = runVmTest {
+        val fake = Fake()
+        val first = fake.vm()
+        val id = first.fillFirstDraft()
+        first.onSave(id)
+        advanceUntilIdle()
+
+        fake.userId = "u2"
+        val other = fake.vm()
+        assertFalse(other.uiState.value.isSaved(other.uiState.value.draft(id)!!))
+        other.onSave(id)
+        advanceUntilIdle()
+        assertNull(fake.saves.last().replacing)
     }
 
     @Test

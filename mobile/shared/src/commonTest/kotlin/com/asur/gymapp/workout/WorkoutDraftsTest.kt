@@ -1,9 +1,11 @@
 package com.asur.gymapp.workout
 
 import com.asur.gymapp.core.Exercise
+import com.asur.gymapp.core.PersistedDraft
 import com.asur.gymapp.core.logDateForNow
 
 import kotlinx.datetime.LocalDate
+import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -65,6 +67,18 @@ class WorkoutDraftsTest {
         assertEquals("Bench press", restored.blocks.single().exercise.name)
         assertEquals("Chest", restored.blocks.single().exercise.muscle_group)
         assertEquals("2026-12-19", restored.lastEditedDate)
+    }
+
+    @Test
+    fun aDraftStoredByAnOlderBuildStillLoads() {
+        // Exactly what 1.0.3 wrote, before savedWorkout existed.
+        val json = """[{"id":"draft_0_1","title":"Push","blocks":[{"exerciseId":"bench","exerciseName":"Bench press",""" +
+            """"muscleGroup":"Chest","equipmentType":null,"sets":[{"weight":"60","reps":"10"}]}],"lastEditedDate":"2026-12-18"}]"""
+        val draft = Json.decodeFromString<List<PersistedDraft>>(json).single()
+        assertNull(draft.savedWorkoutFor("2026-12-18", "u1"))
+        val restored = draft.restoreFor("2026-12-18")
+        assertEquals("Push", restored.title)
+        assertEquals(SetEntry("60", "10"), restored.blocks.single().sets.single())
     }
 
     @Test
