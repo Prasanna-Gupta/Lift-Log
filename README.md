@@ -4,6 +4,16 @@ A gym consistency and accountability app for a small group of friends. You log w
 
 Android only for now. Shared with friends as a signed APK through [GitHub Releases](https://github.com/Prasanna-Gupta/Lift-Log/releases), and the app tells people when a newer build is out.
 
+## Screenshots
+
+<!-- Add the four files to docs/screenshots/ under these names, and replace the demo video line with a link. -->
+
+| Home | Log workout | Progress | Diet |
+| --- | --- | --- | --- |
+| ![Home feed](docs/screenshots/home.png) | ![Log workout](docs/screenshots/log-workout.png) | ![Progress](docs/screenshots/progress.png) | ![Diet](docs/screenshots/diet.png) |
+
+**Demo video:** link to come
+
 ## Features
 
 - **Sign-in and onboarding:** Google sign-in (browser flow), then weight and height rulers, date of birth, activity level and goal. Calorie and macro targets come from Mifflin-St Jeor.
@@ -34,7 +44,7 @@ Android only for now. Shared with friends as a signed APK through [GitHub Releas
 ├── backend/                Fastify server: /food/* proxy, /internal/run-checks, notification rules and copy
 │   └── test/               node --test suites
 ├── supabase/
-│   ├── migrations/         0001 baseline … 0012, applied in filename order
+│   ├── migrations/         0001 baseline … 0015, applied in filename order
 │   └── tests/              SQL suites run against a throwaway Postgres
 ├── scripts/                test_db.sh (build a DB from migrations and run the suites), dump_schema.sh
 ├── docs/                   Runbooks
@@ -73,9 +83,9 @@ Database changes ship as numbered files in `supabase/migrations/`. Run a new one
 
 | Job | What it runs |
 | --- | --- |
-| Migrations and SQL tests | Builds a database from every migration on Postgres 17, then runs the 13 suites in `supabase/tests/` (streaks, feed and cardio/steps visibility, RLS and grants, notification prefs, device tokens, workout RPCs, …) |
+| Migrations and SQL tests | Builds a database from every migration on Postgres 17, then runs the 16 suites in `supabase/tests/` (streaks, feed and cardio/steps visibility, RLS and grants, notification prefs, device tokens, workout RPCs, …) |
 | Backend | `npm ci`, `node --check` on every file, `npm test` (food proxy limits, route allow-list, notification rules), `npm audit` |
-| Shared module | `./gradlew :shared:testAndroidHostTest`: 260 tests covering targets, dates, formatting, and every screen's ViewModel |
+| Shared module | `./gradlew :shared:testAndroidHostTest`: 278 tests covering targets, dates, formatting, and every screen's ViewModel |
 
 Locally:
 
@@ -115,7 +125,6 @@ npm run dev            # GET /health returns {"status":"ok"}
 
 - **iOS does not compile.** The iOS targets are declared, but several `actual`s are missing (photo picker, draft storage, push token). Android is the only shipped platform.
 - **Not on the Play Store.** Distribution is by APK. Play would also need in-app account deletion and a hosted privacy policy.
-- **Band workouts have no detail screen** yet. Tapping one in the feed does nothing.
 
 ## Conventions worth knowing
 
