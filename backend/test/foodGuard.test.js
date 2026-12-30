@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import Fastify from 'fastify';
-import { createCache, createRateLimiter, normaliseQuery, validFdcId } from '../src/foodGuard.js';
+import { clientAddress, createCache, createRateLimiter, normaliseQuery, validFdcId } from '../src/foodGuard.js';
 
 test('rate limiter allows the limit per window, then resets', () => {
   let t = 0;
@@ -80,4 +80,25 @@ test('one client is limited to 30 USDA lookups a minute', async () => {
   for (let i = 0; i < 31; i++) last = await fastify.inject({ url: `/food/search?q=food${i}` });
   assert.equal(last.statusCode, 429);
   assert.ok(Number(last.headers['retry-after']) >= 1);
+});
+
+test('the client address comes from Cloudflare, never from X-Forwarded-For', () => {
+  const from = (headers) => clientAddress({ headers, socket: { remoteAddress: '10.0.0.1' } });
+  assert.equal(from({ 'cf-connecting-ip': '203.0.113.7' }), '203.0.113.7');
+  assert.equal(from({ 'cf-connecting-ip': '203.0.113.7', 'x-forwarded-for': '1.2.3.4, 203.0.113.7' }), '203.0.113.7');
+  assert.equal(from({ 'x-forwarded-for': '1.2.3.4' }), '10.0.0.1');
+  assert.equal(from({ 'cf-connecting-ip': 'not an address' }), '10.0.0.1');
+  assert.equal(from({ 'cf-connecting-ip': '1.2.3.4, 5.6.7.8' }), '10.0.0.1');
+});
+
+test('faking X-Forwarded-For does not get a new limit', async () => {
+  stubFetch();
+  const fastify = await app();
+  const search = (i, client) => fastify.inject({
+    url: `/food/search?q=spoof${i}`,
+    headers: { 'cf-connecting-ip': client, 'x-forwarded-for': `198.51.100.${i}, ${client}` },
+  });
+  for (let i = 0; i < 30; i++) assert.equal((await search(i, '203.0.113.7')).statusCode, 200);
+  assert.equal((await search(30, '203.0.113.7')).statusCode, 429);
+  assert.equal((await search(31, '203.0.113.8')).statusCode, 200, 'another phone has its own limit');
 });
