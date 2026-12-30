@@ -3,6 +3,8 @@ package com.asur.gymapp.workout
 import com.asur.gymapp.core.Exercise
 import com.asur.gymapp.core.PersistedDraft
 import com.asur.gymapp.core.PersistedExerciseBlock
+import com.asur.gymapp.core.PersistedSavedSet
+import com.asur.gymapp.core.PersistedSavedWorkout
 import com.asur.gymapp.core.PersistedSetEntry
 
 import kotlinx.datetime.DayOfWeek
@@ -64,10 +66,11 @@ fun defaultTitleFor(date: LocalDate): String = when (date.dayOfWeek) {
 private var draftIdCounter = 0
 fun newDraftId(): String = "draft_${draftIdCounter++}_${Clock.System.now().toEpochMilliseconds()}"
 
-fun WorkoutDraft.toPersisted(): PersistedDraft = PersistedDraft(
+fun WorkoutDraft.toPersisted(savedWorkout: PersistedSavedWorkout? = null): PersistedDraft = PersistedDraft(
     id = id,
     title = title,
     lastEditedDate = lastEditedDate,
+    savedWorkout = savedWorkout,
     blocks = blocks.map { block ->
         PersistedExerciseBlock(
             exerciseId = block.exercise.id,
@@ -78,6 +81,29 @@ fun WorkoutDraft.toPersisted(): PersistedDraft = PersistedDraft(
         )
     }
 )
+
+fun SavedWorkout.toPersisted(userId: String): PersistedSavedWorkout = PersistedSavedWorkout(
+    userId = userId,
+    workoutId = workoutId,
+    date = date,
+    title = title,
+    sets = sets.map { PersistedSavedSet(it.exerciseId, it.setNumber, it.weight, it.reps) },
+)
+
+/**
+ * The workout this draft already logged on [today], so saving it after a
+ * restart updates that one. Null on another day, and for another account:
+ * drafts stay on the phone when someone else signs in.
+ */
+fun PersistedDraft.savedWorkoutFor(today: String, userId: String?): SavedWorkout? =
+    savedWorkout?.takeIf { it.date == today && it.userId == userId }?.let { saved ->
+        SavedWorkout(
+            workoutId = saved.workoutId,
+            date = saved.date,
+            title = saved.title,
+            sets = saved.sets.map { SetToSave(it.exerciseId, it.setNumber, it.weight, it.reps) },
+        )
+    }
 
 /**
  * A saved draft as it should reopen on [today]: same exercises and set rows,

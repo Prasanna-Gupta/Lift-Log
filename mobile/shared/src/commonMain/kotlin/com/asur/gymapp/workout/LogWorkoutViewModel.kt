@@ -67,12 +67,13 @@ data class LogWorkoutUiState(
  * the workout being built and dropped back to the summary.
  *
  * Drafts are still written to [DraftStorage] on every change, so they also
- * survive the app being closed.
+ * survive the app being closed, each with the workout it was last saved as.
  */
 class LogWorkoutViewModel(
     private val today: () -> String = { logDateForNow() },
     private val loadDrafts: () -> List<PersistedDraft> = { DraftStorage.load() },
     private val storeDrafts: (List<PersistedDraft>) -> Unit = { DraftStorage.save(it) },
+    private val currentUserId: () -> String? = { supabase.auth.currentUserOrNull()?.id },
     private val fetchExercises: suspend () -> List<Exercise> = {
         supabase.postgrest.from("exercises").select().decodeList<Exercise>()
     },
@@ -96,10 +97,13 @@ class LogWorkoutViewModel(
 
     init {
         val date = today()
-        val drafts = loadDrafts().map { it.restoreFor(date) }.ifEmpty {
+        val userId = currentUserId()
+        val persisted = loadDrafts()
+        val saved = persisted.mapNotNull { p -> p.savedWorkoutFor(date, userId)?.let { p.id to it } }.toMap()
+        val drafts = persisted.map { it.restoreFor(date) }.ifEmpty {
             listOf(WorkoutDraft(id = newDraftId(), title = defaultTitleFor(LocalDate.parse(date)), lastEditedDate = date))
         }
-        _uiState = MutableStateFlow(LogWorkoutUiState(drafts = drafts, today = date))
+        _uiState = MutableStateFlow(LogWorkoutUiState(drafts = drafts, savedWorkouts = saved, today = date))
         uiState = _uiState.asStateFlow()
         loadExercises()
     }
@@ -175,7 +179,17 @@ class LogWorkoutViewModel(
 
     private fun setDrafts(drafts: List<WorkoutDraft>) {
         _uiState.update { it.copy(drafts = drafts) }
-        storeDrafts(drafts.map { it.toPersisted() })
+        persistDrafts()
+    }
+
+    private fun persistDrafts() {
+        val state = _uiState.value
+        val userId = currentUserId()
+        storeDrafts(
+            state.drafts.map { draft ->
+                draft.toPersisted(userId?.let { state.savedWorkouts[draft.id]?.toPersisted(it) })
+            }
+        )
     }
 
     // New day sheet
@@ -265,8 +279,19 @@ class LogWorkoutViewModel(
                     else -> "Saved!"
                 }
                 _uiState.update {
-                    it.copy(saving = false, statusMessage = message, savedWorkouts = it.savedWorkouts + (draftId to saved))
+                    it.copy(
+                        saving = false,
+                        statusMessage = message,
+                        savedWorkouts = it.savedWorkouts + (draftId to saved),
+                        // Saving counts as touching the draft. Otherwise one last edited
+                        // yesterday reopens with its numbers cleared but still tied to
+                        // today's workout, and the next save would overwrite that.
+                        drafts = it.drafts.map { d ->
+                            if (d.id == draftId) d.copy(lastEditedDate = maxOf(d.lastEditedDate, date)) else d
+                        },
+                    )
                 }
+                persistDrafts()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

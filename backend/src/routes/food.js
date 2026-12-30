@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { createCache, createRateLimiter, normaliseQuery, validFdcId } from '../foodGuard.js';
+import { clientAddress, createCache, createRateLimiter, normaliseQuery, validFdcId } from '../foodGuard.js';
 
 const USDA_BASE = 'https://api.nal.usda.gov/fdc/v1';
 
@@ -37,7 +37,7 @@ function extractNutrientsFromDetailResult(foodNutrients = []) {
   };
 }
 
-// Per phone (by IP): plenty for someone typing a search. Overall: under the
+// Per phone (by IP, see clientAddress): plenty for someone typing a search. Overall: under the
 // key's hourly USDA quota. Cached answers count against neither.
 const perClient = createRateLimiter({ limit: 30, windowMs: 60_000 });
 const overall = createRateLimiter({ limit: 800, windowMs: 60 * 60_000 });
@@ -46,8 +46,9 @@ const portionsCache = createCache({ max: 1000, ttlMs: 7 * 24 * 60 * 60_000 });
 
 /** Applies both limits; sends the 429 itself and returns false when over. */
 function allow(request, reply) {
-  if (!perClient.check(request.ip)) {
-    reply.code(429).header('Retry-After', perClient.retryAfter(request.ip))
+  const client = clientAddress(request);
+  if (!perClient.check(client)) {
+    reply.code(429).header('Retry-After', perClient.retryAfter(client))
       .send({ error: 'Too many food searches. Wait a moment and try again.' });
     return false;
   }

@@ -5,9 +5,9 @@ import foodRoutes from './routes/food.js';
 import internalRoutes from './routes/internal.js';
 import { startNudgeScheduler } from './nudgeScheduler.js';
 
-// Render sits in front as a proxy: trustProxy makes request.ip the phone's
-// address (from X-Forwarded-For) rather than the proxy's, for rate limiting.
-const fastify = Fastify({ logger: true, trustProxy: true });
+// No trustProxy: Render only appends to X-Forwarded-For, so whatever a caller
+// puts there stays in it. clientAddress() in foodGuard.js finds the real one.
+const fastify = Fastify({ logger: true });
 
 fastify.get('/health', async () => ({ status: 'ok' }));
 

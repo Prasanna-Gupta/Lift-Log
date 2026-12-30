@@ -3,6 +3,20 @@
 // so without limits anyone could use the quota up and break food search for
 // every user. Pure and in-memory: one Render instance, nothing to share.
 
+import { isIP } from 'node:net';
+
+/**
+ * The address the per-client limit counts by. Render's traffic comes through
+ * Cloudflare, which sets CF-Connecting-IP to the caller's address itself.
+ * X-Forwarded-For is never read: callers can put anything in it. Without a
+ * valid CF-Connecting-IP this is the proxy's address, so those callers share
+ * one limit rather than escape it.
+ */
+export function clientAddress(request) {
+  const header = request.headers['cf-connecting-ip'];
+  return isIP(header ?? '') ? header : request.socket.remoteAddress;
+}
+
 /** Fixed-window counter per key. check(key) is true while the key is under [limit] in the current window. */
 export function createRateLimiter({ limit, windowMs, now = () => Date.now() }) {
   const windows = new Map();

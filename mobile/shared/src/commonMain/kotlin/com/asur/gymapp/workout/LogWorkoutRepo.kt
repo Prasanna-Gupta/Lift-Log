@@ -16,7 +16,7 @@ import kotlinx.serialization.json.put
 import kotlin.coroutines.cancellation.CancellationException
 
 @Serializable
-private data class TitledWorkoutDate(val title: String? = null, val date: String)
+private data class TitledWorkoutDate(val title: String, val date: String)
 
 /**
  * Most recent date each workout title was actually trained — i.e. has at least
@@ -26,22 +26,12 @@ private data class TitledWorkoutDate(val title: String? = null, val date: String
 suspend fun fetchLastLoggedDates(): Map<String, String> {
     val userId = supabase.auth.currentUserOrNull()?.id ?: return emptyMap()
 
-    val rows = supabase.postgrest.from("workout_sets")
-        .select(Columns.raw("workouts!inner(title, date, user_id)")) {
-            filter { eq("workouts.user_id", userId) }
-        }
-        .decodeList<TitledWorkoutSetRow>()
-
-    return rows
-        .mapNotNull { it.workouts?.title?.let { t -> t to it.workouts.date } }
-        .groupBy({ it.first }, { it.second })
-        .mapValues { (_, dates) -> dates.max() }
-}
-
-@Serializable
-private data class TitledWorkoutSetRow(val workouts: TitledWorkoutInner? = null) {
-    @Serializable
-    data class TitledWorkoutInner(val title: String? = null, val date: String, val user_id: String)
+    // One row per title, worked out in Postgres (supabase/migrations/0015):
+    // fetching the sets themselves stops at the API's 1,000-row limit.
+    return supabase.postgrest.from("last_logged_dates")
+        .select { filter { eq("user_id", userId) } }
+        .decodeList<TitledWorkoutDate>()
+        .associate { it.title to it.date }
 }
 
 data class TodayLogStatus(val hasLoggedToday: Boolean, val exerciseCount: Int)
