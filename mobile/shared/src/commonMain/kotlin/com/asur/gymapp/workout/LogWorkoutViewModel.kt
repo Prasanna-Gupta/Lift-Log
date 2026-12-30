@@ -74,9 +74,7 @@ class LogWorkoutViewModel(
     private val loadDrafts: () -> List<PersistedDraft> = { DraftStorage.load() },
     private val storeDrafts: (List<PersistedDraft>) -> Unit = { DraftStorage.save(it) },
     private val currentUserId: () -> String? = { supabase.auth.currentUserOrNull()?.id },
-    private val fetchExercises: suspend () -> List<Exercise> = {
-        supabase.postgrest.from("exercises").select().decodeList<Exercise>()
-    },
+    private val fetchExercises: suspend () -> List<Exercise> = { fetchExerciseLibrary() },
     private val fetchSummary: suspend () -> Pair<Map<String, String>, TodayLogStatus> = {
         coroutineScope {
             val dates = async { fetchLastLoggedDates() }

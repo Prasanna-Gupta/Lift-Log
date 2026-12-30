@@ -1,11 +1,14 @@
 package com.asur.gymapp.workout
 
+import com.asur.gymapp.core.Exercise
+import com.asur.gymapp.core.fetchAllPages
 import com.asur.gymapp.core.logDateForNow
 import com.asur.gymapp.core.supabase
 
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
+import io.github.jan.supabase.postgrest.query.Order
 import com.asur.gymapp.core.WorkoutRow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonPrimitive
@@ -14,6 +17,17 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlin.coroutines.cancellation.CancellationException
+
+/** The whole exercise library, A to Z. Names can repeat, so id settles ties and keeps the pages apart. */
+suspend fun fetchExerciseLibrary(): List<Exercise> = fetchAllPages { rows ->
+    supabase.postgrest.from("exercises")
+        .select {
+            order("name", Order.ASCENDING)
+            order("id", Order.ASCENDING)
+            range(rows)
+        }
+        .decodeList<Exercise>()
+}
 
 @Serializable
 private data class TitledWorkoutDate(val title: String, val date: String)

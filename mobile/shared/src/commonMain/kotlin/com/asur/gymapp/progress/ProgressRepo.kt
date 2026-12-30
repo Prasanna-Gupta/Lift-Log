@@ -4,6 +4,7 @@ import com.asur.gymapp.core.BodyWeightInsert
 import com.asur.gymapp.core.BodyWeightRow
 import com.asur.gymapp.core.SetWithExercise
 import com.asur.gymapp.core.WorkoutRow
+import com.asur.gymapp.core.fetchAllForIds
 import com.asur.gymapp.core.logDateForNow
 import com.asur.gymapp.core.supabase
 
@@ -108,8 +109,9 @@ suspend fun fetchProgressSummary(today: LocalDate = LocalDate.parse(logDateForNo
             .select { filter { eq("user_id", userId) } }
             .decodeList<WorkoutRow>()
 
-        // Chunked so the request URL can't overflow as workout history grows.
-        val sets = workouts.map { it.id }.chunked(40).flatMap { batch ->
+        // Batched so the request URL can't overflow as workout history grows, and
+        // split further when a batch has more sets than one response can hold.
+        val sets = fetchAllForIds(workouts.map { it.id }, batchSize = 40) { batch ->
             supabase.postgrest.from("workout_sets")
                 .select(Columns.raw("*, exercises(name)")) {
                     filter { isIn("workout_id", batch) }

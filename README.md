@@ -85,7 +85,7 @@ Database changes ship as numbered files in `supabase/migrations/`. Run a new one
 | --- | --- |
 | Migrations and SQL tests | Builds a database from every migration on Postgres 17, then runs the 16 suites in `supabase/tests/` (streaks, feed and cardio/steps visibility, RLS and grants, notification prefs, device tokens, workout RPCs, …) |
 | Backend | `npm ci`, `node --check` on every file, `npm test` (food proxy limits, route allow-list, notification rules), `npm audit` |
-| Shared module | `./gradlew :shared:testAndroidHostTest`: 278 tests covering targets, dates, formatting, and every screen's ViewModel |
+| Shared module | `./gradlew :shared:testAndroidHostTest`: 283 tests covering targets, dates, formatting, and every screen's ViewModel |
 
 Locally:
 
